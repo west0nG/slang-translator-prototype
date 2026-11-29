@@ -11,13 +11,44 @@ function iconButton(action, label, name, extraClass = "") {
 }
 
 const dictionary = {
-  cooked: {phrase:"I’m cooked", en:"I’m in serious trouble.", emoji:"🍳", example:"The exam starts in an hour and I just opened the slides. I’m cooked.", pattern:/\bI[’']m cooked\b/gi},
-  lockin: {phrase:"lock in", en:"Focus and give it your full attention.", emoji:"🔒", example:"Phone on silent. Time to lock in.", pattern:/\block in\b/gi},
-  nocap: {phrase:"no cap", en:"I’m being completely honest.", emoji:"🧢", example:"Those practice questions saved me, no cap.", pattern:/\bno cap\b/gi},
-  goated: {phrase:"goated", en:"So good it ranks among the best.", emoji:"🐐", example:"Whoever made that study guide is goated.", pattern:/\bgoated\b/gi},
-  clutch: {phrase:"came in clutch", en:"Helped right when it mattered most.", emoji:"🤝", example:"That extra day came in clutch.", pattern:/\bcame in clutch\b/gi},
-  bet: {phrase:"bet", en:"Sounds good. I’m in.", emoji:"✅", example:"Coffee after the exam? Bet.", pattern:/\bbet\b/gi}
+  cooked: {
+    phrase: "I’m cooked", en: "I’m in serious trouble.", tone: "downbeat", label: "Bad news", emoji: "🍳",
+    context: "Alex is joking that he’s in trouble because the exam is tomorrow and he has barely started studying.",
+    example: "I left my charger at home before a nine-hour flight. I’m cooked.",
+    pattern: /\bI[’']m cooked\b/gi
+  },
+  lockin: {
+    phrase: "lock in", en: "Focus and give it your full attention.", tone: "neutral", label: "Focus", emoji: "🔒",
+    context: "Jules is putting their phone away to study without distractions.",
+    example: "Phone on silent. Time to lock in.",
+    pattern: /\block in\b/gi
+  },
+  nocap: {
+    phrase: "no cap", en: "I’m being completely honest.", tone: "neutral", label: "Sincere", emoji: "🧢",
+    context: "Sam is emphasizing how much the practice questions really helped.",
+    example: "That was the best coffee I’ve had all year, no cap.",
+    pattern: /\bno cap\b/gi
+  },
+  goated: {
+    phrase: "goated", en: "So good it ranks among the best.", tone: "upbeat", label: "Compliment", emoji: "🐐",
+    context: "Nia is giving high praise to the person who shared the study guide.",
+    example: "This playlist is goated. I’ve listened to it all week.",
+    pattern: /\bgoated\b/gi
+  },
+  clutch: {
+    phrase: "came in clutch", en: "Helped right when it mattered most.", tone: "upbeat", label: "Helpful", emoji: "🤝",
+    context: "The deadline extension gave Maya extra time when she needed it.",
+    example: "Your spare charger came in clutch during the presentation.",
+    pattern: /\bcame in clutch\b/gi
+  },
+  bet: {
+    phrase: "bet", en: "Sounds good. I’m in.", tone: "upbeat", label: "Agreement", emoji: "✅",
+    context: "Jules is agreeing to get coffee and confirming where to meet.",
+    example: "Pizza after class? Bet.",
+    pattern: /\bbet\b/gi
+  }
 };
+const toneFilters = {all: "All", upbeat: "Upbeat", downbeat: "Downbeat", neutral: "Neutral"};
 const replies = [
   {id:"alex", name:"Alex Park", handle:"alexafterhours", time:"14m", avatar:"alex", text:"the exam is tomorrow and i just opened the slides. I’m cooked 😭", counts:[8,14,246]},
   {id:"jules", name:"Jules", handle:"julestudies", time:"12m", avatar:"jules", text:"phone is going in a drawer. time to lock in", counts:[3,7,128]},
@@ -29,6 +60,7 @@ const replies = [
 ];
 const originalTweet = "finals week setup. 4 assignments, 2 exams, and one very questionable sleep schedule 🫠";
 const storageKey = "slangpop.language-book.v1";
+const onboardingKey = "slangpop.onboarding-complete.v1";
 function readStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -60,7 +92,9 @@ let toastTimer;
 let searchTerm = "";
 let filter = "all";
 let practice = null;
-let modalWord = "";
+let detailWord = "";
+let bookScrollTop = 0;
+let onboardingStep = 0;
 let replyTarget = "";
 const socialState = new Map();
 const smallScreen = window.matchMedia("(max-width: 700px)");
@@ -149,12 +183,12 @@ function clearDetection() {
 }
 function scheduleDetection() {
   clearTimeout(detectionTimer);
-  if (!enabled || view !== "twitter") return;
+  if (!enabled || view !== "twitter" || $("#onboarding").open) return;
   detectionTimer = setTimeout(observeWords, 550);
 }
 function observeWords() {
   if (observer) observer.disconnect();
-  if (!enabled || view !== "twitter") return;
+  if (!enabled || view !== "twitter" || $("#onboarding").open) return;
   observer = new IntersectionObserver(entries => {
     entries.forEach(entry => {
       if (entry.isIntersecting) entry.target.classList.add("detected");
@@ -217,16 +251,23 @@ function renderTranslation() {
   }
 }
 function updateBookDot() { $(".book-dot").hidden = !Object.keys(book).length; }
-function toggleSaved(id) {
+function toggleSaved(id, post, announce = true) {
   if (!Object.hasOwn(dictionary,id)) return;
   const saved = Object.hasOwn(book, id);
   if (saved) delete book[id];
-  else book[id] = {savedAt:Date.now(), learned:false};
+  else {
+    const source = post && {id: post.id, name: post.name, handle: post.handle, text: post.text};
+    book[id] = {savedAt: Date.now(), learned: false, source};
+  }
   writeStorage(storageKey, book);
   updateBookDot();
   renderTranslation();
   if (view === "book") renderBook();
-  notify(saved ? "Removed from language book" : "Saved to language book");
+  if (announce) notify(saved ? "Removed from language book" : "Saved to language book");
+}
+function activePost() {
+  const id = selectedAnchor?.closest("article")?.id.slice("post-".length);
+  return [...replies, ...userReplies, ...userTweets].find(post => post.id === id);
 }
 function applyDevice() {
   $("#stage").classList.toggle("mobile-mode",isMobile());
@@ -259,40 +300,167 @@ function switchView(next, updateHash = true) {
     renderBook();
   } else {
     practice = null;
+    detailWord = "";
     scheduleDetection();
   }
   renderTranslation();
 }
 function bookEntries() {
-  return Object.keys(book).sort((a,b) => book[b].savedAt - book[a].savedAt);
+  return Object.keys(book).sort((a, b) => book[b].savedAt - book[a].savedAt);
+}
+function visibleBookEntries() {
+  const query = searchTerm.trim().toLowerCase();
+  return bookEntries().filter(id => {
+    const word = dictionary[id];
+    const source = book[id].source;
+    const searchable = [word.phrase, word.en, word.label, source?.text, source?.handle];
+    return (filter === "all" || word.tone === filter) &&
+      searchable.some(value => value?.toLowerCase().includes(query));
+  });
+}
+function toneStamp(word) {
+  return `<span class="tone-stamp" data-tone="${word.tone}">${word.label}</span>`;
+}
+function bookDate(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const now = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(now.getDate() - 1);
+  const label = date.toDateString() === now.toDateString() ? "Today" :
+    date.toDateString() === yesterday.toDateString() ? "Yesterday" :
+    date.toLocaleDateString("en-US", {month: "short", day: "numeric", ...(date.getFullYear() !== now.getFullYear() && {year: "numeric"})});
+  return `<time datetime="${date.toISOString()}">${label}</time>`;
+}
+function sourceLine(entry) {
+  const handle = entry.source?.handle ? `@${escapeHTML(entry.source.handle)}` : "";
+  return [handle, bookDate(entry.savedAt)].filter(Boolean).join(" · ");
 }
 function renderBook() {
   if (practice) { renderPractice(); return; }
-  const count = Object.keys(book).length;
-  $("#book-view").innerHTML = `<div class="book-inner"><div class="book-heading"><h1>Language book <span class="word-count">${count}</span></h1><button class="practice-button" data-action="practice" aria-label="Practice flashcards" title="Practice flashcards" ${count?"":"disabled"}>${icon("cards")}</button></div>${count?`<div class="book-controls"><label class="book-search">${icon("search")}<input id="book-search" placeholder="Search" aria-label="Search saved slang" value="${escapeHTML(searchTerm)}"></label><div class="book-filters"><button class="book-filter ${filter==="all"?"active":""}" data-filter="all">All</button><button class="book-filter ${filter==="learning"?"active":""}" data-filter="learning">Learning</button><button class="book-filter ${filter==="learned"?"active":""}" data-filter="learned">Learned</button></div></div>`:""}<div id="book-grid" class="book-grid"></div></div>`;
-  renderWordCards();
+  if (detailWord && book[detailWord]) { renderWordDetail(); return; }
+  detailWord = "";
+  const counts = {all: 0, upbeat: 0, downbeat: 0, neutral: 0};
+  for (const id of bookEntries()) {
+    counts[dictionary[id].tone]++;
+    counts.all++;
+  }
+  const tabs = Object.entries(toneFilters).map(([tone, label]) => `
+    <button class="notebook-tab" data-filter="${tone}" data-tone="${tone}" aria-pressed="${tone === filter}">
+      ${label}<span class="notebook-tab-count">${counts[tone]}</span>
+    </button>`).join("");
+  $("#book-view").innerHTML = `
+    <div class="notebook-shell">
+      <header class="notebook-header">
+        <h1 tabindex="-1">Language book</h1>
+        ${iconButton("practice", "Practice flashcards", "cards", "notebook-practice")}
+      </header>
+      <label class="notebook-search">
+        ${icon("search")}
+        <input id="book-search" type="search" placeholder="Search saved phrases" aria-label="Search saved phrases" value="${escapeHTML(searchTerm)}">
+      </label>
+      <div class="notebook-tabs" role="group" aria-label="Filter by tone">${tabs}</div>
+      <div id="book-entries" class="notebook-page"></div>
+    </div>`;
+  renderBookEntries();
 }
-function renderWordCards() {
-  const grid = $("#book-grid");
-  const entries = bookEntries().filter(id => {
-    const word = dictionary[id];
-    const matchesFilter = filter === "all" || (filter === "learned") === Boolean(book[id].learned);
-    return matchesFilter && (word.phrase + word.en).toLowerCase().includes(searchTerm.toLowerCase());
-  });
-  if (!entries.length) {
-    grid.innerHTML = Object.keys(book).length ? '<div class="empty-book">' + icon("search") + '<span>No matches</span></div>' : '<div class="empty-book">' + icon("book") + '<span>No saved slang yet</span>' + iconButton("thread","Find slang in thread","arrowRight") + '</div>';
+function renderBookEntries() {
+  const page = $("#book-entries");
+  const entries = visibleBookEntries();
+  $(".notebook-practice").disabled = entries.length === 0;
+  if (entries.length === 0) {
+    const hasSaved = Object.keys(book).length > 0;
+    const text = hasSaved ? "No matching phrases" : "No saved phrases yet";
+    page.innerHTML = `<div class="notebook-empty">
+      ${icon(hasSaved ? "search" : "bookmark")}
+      <p role="status">${text}</p>
+      ${hasSaved ? "" : '<button class="notebook-primary" data-action="thread">Back to reading</button>'}
+    </div>`;
     return;
   }
-  grid.innerHTML = entries.map(id => {
-    const word = dictionary[id], learned = book[id].learned;
-    return `<article class="word-card"><button class="word-card-main" data-word="${id}" aria-label="Review ${word.phrase}"><span class="word-emoji">${word.emoji}</span><h2>${word.phrase}</h2><p class="word-translation">${word.en}</p></button><div class="word-card-footer"><button class="icon-button ${learned?"learned-mark":""}" data-learned="${id}" aria-label="${learned?"Mark as learning":"Mark as learned"}" aria-pressed="${Boolean(learned)}" title="${learned?"Mark as learning":"Mark as learned"}">${icon(learned?"checkCircle":"check")}</button></div></article>`;
-  }).join("");
+  const weekStart = new Date();
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  const groups = {recent: [], earlier: []};
+  for (const id of entries) {
+    groups[book[id].savedAt >= weekStart.getTime() ? "recent" : "earlier"].push(id);
+  }
+  page.innerHTML = [["This week", groups.recent], ["Earlier", groups.earlier]]
+    .filter(([, ids]) => ids.length)
+    .map(([label, ids]) => `<section class="notebook-group">
+      <h2>${label}</h2>
+      <ul>${ids.map(id => `<li><button class="notebook-row" data-word="${id}">
+        ${notebookEntry(dictionary[id], book[id])}
+        <span class="notebook-row-arrow">${icon("arrowRight")}</span>
+      </button></li>`).join("")}</ul>
+    </section>`).join("");
+}
+function notebookEntry(word, entry) {
+  const source = sourceLine(entry);
+  return `<span class="notebook-entry">
+    <span class="notebook-entry-heading">
+      <span class="notebook-phrase">${word.phrase}</span>
+      ${toneStamp(word)}
+    </span>
+    <span class="notebook-meaning">${word.en}</span>
+    ${entry.source?.text ? `<span class="notebook-excerpt">“${escapeHTML(entry.source.text)}”</span>` : ""}
+    ${source ? `<span class="notebook-source">${source}</span>` : ""}
+  </span>`;
+}
+function openWordDetail(id) {
+  if (!book[id]) return;
+  detailWord = id;
+  bookScrollTop = $("#book-view").scrollTop;
+  renderWordDetail();
+  $("#book-view").scrollTop = 0;
+  $("#word-detail-title").focus({preventScroll: true});
+}
+function renderWordDetail() {
+  const word = dictionary[detailWord];
+  const entry = book[detailWord];
+  const source = entry.source;
+  const original = replies.find(post => post.id === source?.id && post.text === source?.text);
+  $("#book-view").innerHTML = `
+    <div class="notebook-shell notebook-detail">
+      <header class="notebook-detail-nav">
+        <button class="notebook-back" data-action="back-to-book">${icon("arrowLeft")} Language book</button>
+        ${iconButton("delete-word", "Remove from language book", "trash", "notebook-delete")}
+      </header>
+      <article class="notebook-index" data-tone="${word.tone}">
+        ${toneStamp(word)}
+        <h1 id="word-detail-title" tabindex="-1">${word.phrase}</h1>
+        <p class="notebook-definition">${word.en}</p>
+        ${source?.text ? `<div class="notebook-context">
+          <h2>Where you saw it</h2>
+          <blockquote class="notebook-post">
+            <p>“${escapeHTML(source.text)}”</p>
+            <footer>${sourceLine(entry)}</footer>
+          </blockquote>
+          ${original ? `<p class="notebook-context-note">${word.context}</p>` : ""}
+        </div>` : ""}
+        <div class="notebook-context">
+          <h2>Another example</h2>
+          <p>${word.example}</p>
+        </div>
+        <button class="notebook-learned" data-learned="${detailWord}" aria-pressed="${Boolean(entry.learned)}">
+          ${icon(entry.learned ? "checkCircle" : "check")}${entry.learned ? "Learned" : "Mark as learned"}
+        </button>
+      </article>
+    </div>`;
+}
+function backToBook() {
+  const id = detailWord;
+  detailWord = "";
+  renderBook();
+  $("#book-view").scrollTop = bookScrollTop;
+  ($(`[data-word="${id}"]`) || $(".notebook-header h1")).focus({preventScroll: true});
 }
 function startPractice() {
-  const ids = bookEntries().filter(id => filter==="all" || (filter==="learned")===Boolean(book[id].learned));
+  const ids = visibleBookEntries();
   if (!ids.length) { notify("No cards in this set"); return; }
   practice = {ids, index:0, flipped:false};
   renderPractice();
+  $("#book-view").scrollTop = 0;
 }
 function renderPractice() {
   const {ids,index,flipped} = practice;
@@ -302,7 +470,7 @@ function renderPractice() {
     return;
   }
   const word = dictionary[ids[index]];
-  $("#book-view").innerHTML = `<div class="practice-area">${header}<button class="flashcard" data-action="flip" aria-label="Flip flashcard" aria-pressed="${flipped}"><span class="word-emoji">${word.emoji}</span><h2>${word.phrase}</h2>${flipped?`<p class="flashcard-en">${word.en}</p>`:'<span class="flip-cue">' + icon("flip") + '</span>'}</button><div class="practice-actions">${flipped?iconButton("again","Keep learning","rotate","again-button") + iconButton("known","Mark as learned","check","known-button"):iconButton("flip","Reveal meaning","eye")}</div></div>`;
+  $("#book-view").innerHTML = `<div class="practice-area">${header}<button class="flashcard" data-action="flip" data-tone="${word.tone}" aria-label="Flip flashcard" aria-pressed="${flipped}"><span class="word-emoji">${word.emoji}</span><h2>${word.phrase}</h2>${flipped?`<p class="flashcard-en">${word.en}</p>`:'<span class="flip-cue">' + icon("flip") + '</span>'}</button><div class="practice-actions">${flipped?iconButton("again","Keep learning","rotate","again-button") + iconButton("known","Mark as learned","check","known-button"):iconButton("flip","Reveal meaning","eye")}</div></div>`;
 }
 function gradeCard(learned) {
   if (!practice || !practice.flipped || practice.index >= practice.ids.length) return;
@@ -313,17 +481,76 @@ function gradeCard(learned) {
   practice.flipped = false;
   renderPractice();
 }
+function openOnboarding() {
+  observer?.disconnect();
+  clearTimeout(detectionTimer);
+  onboardingStep = 1;
+  renderOnboarding();
+  $("#onboarding").showModal();
+  $("#onboarding-title").focus();
+}
+function renderOnboarding() {
+  const word = dictionary.cooked;
+  const post = replies[0];
+  const steps = [
+    {title: "Spot the slang", instruction: "The meaning pops up as you read.", action: "onboarding-next", label: "Continue", glyph: "arrowRight"},
+    {title: "Save a phrase", instruction: "Bookmark it to keep the meaning and the original post.", action: "onboarding-save", label: "Save phrase", glyph: "bookmark"},
+    {title: "Open your book", instruction: "Find the phrase you just saved.", action: "onboarding-finish", label: "Start reading", glyph: "arrowRight"}
+  ];
+  const step = steps[onboardingStep - 1];
+  const markInPost = escapeHTML(post.text).replace(word.phrase, `<mark>${word.phrase}</mark>`);
+  const translation = `<div class="onboarding-meaning" data-tone="${word.tone}">
+    <div><strong>${word.phrase}</strong><p>${word.en}</p></div>
+    ${onboardingStep === 2 ? `<button class="onboarding-bookmark" data-action="onboarding-save" aria-label="Bookmark sample phrase" title="Bookmark sample phrase">${icon("bookmark")}</button>` : ""}
+  </div>`;
+  const preview = onboardingStep === 3 ?
+    `<div class="onboarding-book">
+      <div class="onboarding-book-title">${icon("book")} Language book</div>
+      ${notebookEntry(word, book.cooked || {source: post})}
+    </div>` :
+    `<div class="onboarding-post">${picture(post.avatar)}<div>
+      <strong>${post.name}</strong> <span>@${post.handle}</span>
+      <p>${markInPost}</p>
+    </div></div>${translation}`;
+  $("#onboarding").innerHTML = `
+    <div class="onboarding-header">
+      <span class="onboarding-progress" role="img" aria-label="Step ${onboardingStep} of 3">
+        ${steps.map((_, index) => `<span class="${onboardingStep === index + 1 ? "current" : ""}"></span>`).join("")}
+      </span>
+      <button class="onboarding-skip" data-action="onboarding-skip">Skip</button>
+    </div>
+    <div class="onboarding-demo" data-step="${onboardingStep}">${preview}</div>
+    <div class="onboarding-copy">
+      <h1 id="onboarding-title" tabindex="-1">${step.title}</h1>
+      <p>${step.instruction}</p>
+      <button class="notebook-primary" data-action="${step.action}">${step.label}${icon(step.glyph)}</button>
+    </div>`;
+}
+function advanceOnboarding() {
+  if (onboardingStep === 2 && !Object.hasOwn(book, "cooked")) {
+    toggleSaved("cooked", replies[0], false);
+  }
+  onboardingStep++;
+  renderOnboarding();
+  $("#onboarding-title").focus();
+}
+function finishOnboarding(startReading) {
+  $("#onboarding").close();
+  writeStorage(onboardingKey, true);
+  if (startReading) {
+    switchView("twitter");
+    renderThread();
+    $("#thread-title").focus({preventScroll: true});
+  } else {
+    scheduleDetection();
+  }
+}
 function showModal(title, body, variant = "") {
   const dialog = $("#modal");
   dialog.className = "app-modal " + variant;
   $("#modal-content").innerHTML = iconButton("close-modal","Close","x","modal-close") + (title ? `<h2 class="modal-title">${escapeHTML(title)}</h2>` : "") + body;
   dialog.setAttribute("aria-label",title || "Study desk photo");
   if (!dialog.open) dialog.showModal();
-}
-function wordDetail(id) {
-  modalWord = id;
-  const word = dictionary[id];
-  showModal(word.phrase,`<div class="detail-emoji">${word.emoji}</div><p class="word-detail-en">${word.en}</p><blockquote class="word-example">${word.example}</blockquote><div class="word-detail-actions">${iconButton("delete-word","Remove from language book","trash","delete-word")}</div>`);
 }
 function openCompose(target = "") {
   replyTarget = target;
@@ -377,19 +604,30 @@ function closeTranslation() {
 }
 function handleAction(name) {
   switch(name) {
+    case "onboarding": openOnboarding(); break;
+    case "onboarding-next": case "onboarding-save": advanceOnboarding(); break;
+    case "onboarding-skip": finishOnboarding(false); break;
+    case "onboarding-finish": finishOnboarding(true); break;
     case "close-modal": $("#modal").close(); break;
     case "thread": $("#modal").close(); switchView("twitter"); renderThread("thread"); break;
     case "replay": replay(); break;
     case "close-popup": case "collapse": closeTranslation(); break;
     case "expand": islandExpanded = true; renderTranslation(); break;
-    case "save": toggleSaved(activeTerm); break;
+    case "save": toggleSaved(activeTerm, activePost()); break;
     case "book": $("#modal").close(); switchView("book"); break;
     case "practice": startPractice(); break;
-    case "end-practice": practice = null; renderBook(); break;
+    case "end-practice": practice = null; renderBook(); $(".notebook-practice").focus(); break;
     case "flip": if (practice) { practice.flipped = !practice.flipped; renderPractice(); } break;
     case "again": gradeCard(false); break;
     case "known": gradeCard(true); break;
-    case "delete-word": if (book[modalWord]) { toggleSaved(modalWord); $("#modal").close(); } break;
+    case "back-to-book": backToBook(); break;
+    case "delete-word":
+      if (book[detailWord]) {
+        toggleSaved(detailWord);
+        $("#book-view").scrollTop = bookScrollTop;
+        $(".notebook-header h1").focus({preventScroll: true});
+      }
+      break;
   }
 }
 function toggleTweetAction(button) {
@@ -438,11 +676,19 @@ document.addEventListener("click", async event => {
     catch {showModal("Tweet link",`<input style="width:100%" readonly aria-label="Tweet link" value="${escapeHTML(url.href)}">`);$("#modal input").select();}
     return;
   }
-  if (d.filter) {filter=d.filter;renderBook();return;}
-  if (d.word) {wordDetail(d.word);return;}
+  if (d.filter) {
+    filter = d.filter;
+    $$(".notebook-tab").forEach(tab => tab.setAttribute("aria-pressed", String(tab.dataset.filter === filter)));
+    renderBookEntries();
+    return;
+  }
+  if (d.word) {openWordDetail(d.word);return;}
   if (d.learned && book[d.learned]) {
-    book[d.learned].learned=!book[d.learned].learned;
-    writeStorage(storageKey,book);renderBook();return;
+    book[d.learned].learned = !book[d.learned].learned;
+    writeStorage(storageKey, book);
+    renderWordDetail();
+    $(".notebook-learned").focus({preventScroll: true});
+    return;
   }
   if (button.id==="power-button") {
     enabled=!enabled;writeStorage("slangpop.detection.v1",enabled);applyPower();clearDetection();scheduleDetection();return;
@@ -454,7 +700,7 @@ document.addEventListener("click", async event => {
 document.addEventListener("input",event=>{
   if(event.target.id==="reply-input") $("#reply-send").disabled=!event.target.value.trim();
   if(event.target.id==="compose-text") $("#compose-form .reply-send").disabled=!event.target.value.trim();
-  if(event.target.id==="book-search"){searchTerm=event.target.value;renderWordCards();}
+  if(event.target.id==="book-search"){searchTerm=event.target.value;renderBookEntries();}
 });
 document.addEventListener("submit",event=>{
   if(!["reply-form","compose-form","search-form"].includes(event.target.id)) return;
@@ -469,10 +715,13 @@ document.addEventListener("submit",event=>{
 document.addEventListener("keydown",event=>{
   if(event.key==="Enter" && event.target.id==="twitter-search") runSearch(event.target.value.trim());
   if((event.key==="Enter" || event.key===" ") && event.target.classList.contains("tweet-media")){event.preventDefault();event.target.click();}
-  if(event.key==="Escape" && !$("#modal").open && activeTerm) closeTranslation();
+  if(event.key==="Escape" && !$("#modal").open && !$("#onboarding").open && activeTerm) closeTranslation();
 });
 $("#modal").addEventListener("click",event=>{if(event.target===$("#modal")){const r=$("#modal").getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)$("#modal").close();}});
-$("#modal").addEventListener("close",()=>{modalWord="";});
+$("#onboarding").addEventListener("cancel", event => {
+  event.preventDefault();
+  finishOnboarding(false);
+});
 $("#thread-scroller").addEventListener("scroll",setPopupPosition,{passive:true});
 window.addEventListener("resize",setPopupPosition);
 smallScreen.addEventListener("change",applyDevice);
@@ -491,3 +740,4 @@ window.addEventListener("hashchange",readRoute);
 renderIcons();
 $$(".icon-button[aria-label], .power-button, .nav-item, .practice-button").forEach(node=>{if(!node.title)node.title=node.getAttribute("aria-label");});
 applyDevice();applyPower();updateBookDot();renderThread();readRoute();
+if (!readStorage(onboardingKey, false)) openOnboarding();

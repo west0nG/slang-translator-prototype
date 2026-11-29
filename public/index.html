@@ -8,6 +8,7 @@
     <title>Slang translator prototype</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23f5df55'/%3E%3Cpath d='M12 14h24v16H23l-7 6v-6h-4z' fill='%231d2422'/%3E%3Cpath d='M19 21h3m5 0h3' stroke='%23f5df55' stroke-width='4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="notebook.css">
     <script src="icons.js" defer></script>
     <script src="app.js" defer></script>
   </head>
@@ -19,6 +20,7 @@
         <button class="icon-button" id="mobile-button" aria-label="Mobile preview" aria-pressed="false" data-device="mobile"><span data-icon="phone"></span></button>
       </div>
       <div class="toolbar-actions">
+        <button class="icon-button onboarding-help" data-action="onboarding" aria-label="Show walkthrough" title="Show walkthrough"><span data-icon="help"></span></button>
         <div class="app-switch" role="group" aria-label="App">
           <button id="twitter-button" class="icon-button selected" aria-label="Twitter" aria-pressed="true" data-view="twitter"><span data-icon="twitter"></span></button>
           <button id="book-button" class="icon-button book-button" aria-label="Language book" aria-pressed="false" data-view="book"><span data-icon="book"></span><span class="book-dot" hidden></span></button>
@@ -47,7 +49,7 @@
             <button class="twitter-account" data-twitter-nav="profile" aria-label="Weston profile"><img class="avatar" src="assets/weston.jpg" alt=""><span class="account-text"><strong>Weston</strong><span>@weston</span></span><span data-icon="more"></span></button>
           </aside>
           <div class="thread-column" id="thread-scroller">
-            <header class="thread-heading"><button class="icon-button" id="thread-back" aria-label="Back to feed"><span data-icon="arrowLeft"></span></button><h1 id="thread-title">Thread</h1><button id="replay-button" class="icon-button replay-button" aria-label="Replay automatic detection"><span data-icon="rotate"></span></button></header>
+            <header class="thread-heading"><button class="icon-button" id="thread-back" aria-label="Back to feed"><span data-icon="arrowLeft"></span></button><h1 id="thread-title" tabindex="-1">Thread</h1><button id="replay-button" class="icon-button replay-button" aria-label="Replay automatic detection"><span data-icon="rotate"></span></button></header>
             <div id="timeline"></div>
           </div>
           <aside class="twitter-right">
@@ -67,6 +69,7 @@
       </div>
     </main>
     <dialog id="modal" class="app-modal"><div id="modal-content"></div></dialog>
+    <dialog id="onboarding" aria-labelledby="onboarding-title"></dialog>
     <div class="toast" id="toast" role="status" hidden></div>
   </body>
 </html>
