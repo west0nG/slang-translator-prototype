@@ -1,0 +1,1028 @@
+/* The simulated Twitter surface uses its original palette and typography. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("assets/dm-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("assets/bricolage.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+.twitter-layout,
+.twitter-modal {
+  --ink: #1b2428;
+  --muted: #748089;
+  --line: #edf0f2;
+  --blue: #1d9bf0;
+  --yellow: #f3db56;
+  color: var(--ink);
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.stage:not(.mobile-mode):has(.twitter-layout:not([hidden])) { background: #fff; }
+.stage:not(.mobile-mode) .device:has(.twitter-layout:not([hidden])) { width: 100%; }
+.twitter-layout { background: #fff; }
+.twitter-layout .thread-column { min-width: 0; }
+.twitter-layout .reply { scroll-margin-top: 62px; }
+.mobile-mode .twitter-layout .reply { scroll-margin-top: 48px; }
+:where(.twitter-layout, .twitter-modal) .icon-button { width: 40px; height: 40px; }
+:where(.twitter-layout, .twitter-modal) .icon-button:hover { background: #e9edef; }
+:where(.twitter-layout, .twitter-modal) :focus-visible {
+  outline-color: #73bcf5;
+  outline-width: 3px;
+}
+
+.mobile-mode .device:has(.twitter-layout:not([hidden])) .phone-status {
+  height: 49px;
+  background: #fff;
+}
+
+@media (max-width: 700px) {
+  .mobile-mode .device:has(.twitter-layout:not([hidden])) .phone-status { height: 50px; }
+}
+
+.twitter-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(480px,600px) 340px;
+  max-width: 1218px;
+  gap: 0 26px;
+  height: 100%;
+  margin: 0 auto;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 17px 0 18px 3px;
+  gap: 22px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-logo {
+  width: 48px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue);
+  margin-left: 9px;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-logo svg {
+  width: 31px;
+  height: 31px;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+:where(.twitter-layout, .twitter-modal) .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 21px;
+  font-size: 20px;
+  padding: 12px 18px;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 30px;
+  transition: background .16s;
+}
+
+:where(.twitter-layout, .twitter-modal) .nav-item svg {
+  width: 25px;
+  height: 25px;
+}
+
+:where(.twitter-layout, .twitter-modal) .nav-item:hover {
+  background: #f0f3f4;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-button {
+  height: 49px;
+  border-radius: 28px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  background: var(--blue);
+  margin: 12px 11px 0 0;
+  box-shadow: 0 4px 9px #1d9bf018;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-button>span[data-icon] {
+  display: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-button:hover {
+  background: #178cd9;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  margin-top: auto;
+  border-radius: 30px;
+  max-width: 224px;
+  text-align: left;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-account:hover {
+  background: #f3f5f6;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-account>span[data-icon] {
+  margin-left: auto;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-account svg {
+  width: 20px;
+}
+
+:where(.twitter-layout, .twitter-modal) .avatar {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #e6e3dd;
+}
+
+:where(.twitter-layout, .twitter-modal) .account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .account-text>span {
+  color: var(--muted);
+}
+
+:where(.twitter-layout, .twitter-modal) .thread-column {
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+  position: relative;
+}
+
+:where(.twitter-layout, .twitter-modal) .thread-column::-webkit-scrollbar {
+  display: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .thread-heading {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding: 0 15px;
+  position: sticky;
+  top: 0;
+  background: #ffffffef;
+  backdrop-filter: blur(12px);
+  z-index: 5;
+}
+
+:where(.twitter-layout, .twitter-modal) .thread-heading h1 {
+  font-size: 20px;
+  line-height: 1;
+  margin: 0;
+  font-weight: 750;
+  letter-spacing: -.3px;
+}
+
+:where(.twitter-layout, .twitter-modal) .thread-heading .icon-button svg {
+  width: 22px;
+}
+
+:where(.twitter-layout, .twitter-modal) .replay-button {
+  margin-left: auto;
+  color: #77828a;
+}
+
+:where(.twitter-layout, .twitter-modal) .replay-button svg {
+  width: 18px!important;
+  height: 18px!important;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet {
+  padding: 19px 22px 0;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-author {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-author .avatar {
+  width: 44px;
+  height: 44px;
+}
+
+:where(.twitter-layout, .twitter-modal) .author-names {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 15px;
+}
+
+:where(.twitter-layout, .twitter-modal) .author-names strong {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+:where(.twitter-layout, .twitter-modal) .author-names>span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .verified {
+  display: inline-flex;
+  color: var(--blue);
+}
+
+:where(.twitter-layout, .twitter-modal) .verified svg {
+  height: 17px;
+  width: 17px;
+}
+
+:where(.twitter-layout, .twitter-modal) .more-button {
+  margin-left: auto;
+  color: var(--muted);
+  width: 30px;
+  height: 30px;
+}
+
+:where(.twitter-layout, .twitter-modal) .more-button svg {
+  width: 19px;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-copy {
+  font-size: 21px;
+  line-height: 1.48;
+  letter-spacing: -.28px;
+  margin: 18px 0 17px;
+  white-space: pre-line;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.45;
+  object-fit: cover;
+  border-radius: 15px;
+  border: 1px solid #e8e5df;
+  cursor: zoom-in;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 17px 0;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-meta b {
+  color: var(--ink);
+  font-weight: 700;
+  margin-left: 1px;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-stats {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+  display: flex;
+  gap: 21px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-stats b {
+  color: var(--ink);
+  font-weight: 700;
+  margin-right: 3px;
+}
+
+:where(.twitter-layout, .twitter-modal) .tweet-actions {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px;
+  color: #63727c;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 7px 5px;
+  min-height: 32px;
+  border-radius: 20px;
+  transition: color .15s,background .15s;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action:hover {
+  color: var(--blue);
+  background: #1d9bf00b;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action[data-social=like]:hover,
+:where(.twitter-layout, .twitter-modal) .social-action.liked {
+  color: #ed4c89;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action.liked svg {
+  fill: currentColor;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action.reposted {
+  color: #169b72;
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action.saved-tweet {
+  color: var(--blue);
+}
+
+:where(.twitter-layout, .twitter-modal) .social-action.saved-tweet svg {
+  fill: #1d9bf025;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-compose {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 16px 21px;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-compose .avatar {
+  width: 36px;
+  height: 36px;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-compose input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  padding: 8px 0;
+  color: var(--ink);
+}
+
+:where(.twitter-layout, .twitter-modal) input::placeholder {
+  color: #859099;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-send {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--blue);
+  border-radius: 24px;
+  padding: 9px 18px;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply {
+  display: flex;
+  gap: 11px;
+  padding: 17px 21px 12px;
+  border-bottom: 1px solid var(--line);
+  transition: background .22s;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply .avatar {
+  width: 39px;
+  height: 39px;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-body {
+  min-width: 0;
+  flex: 1;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-heading strong {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-heading .handle {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-heading .more-button {
+  height: 20px;
+  width: 23px;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply-copy {
+  font-size: 15px;
+  line-height: 1.52;
+  margin: 5px 0 8px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply .tweet-actions {
+  border: 0;
+  padding: 0;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply .social-action {
+  padding: 3px;
+  min-height: 26px;
+}
+
+:where(.twitter-layout, .twitter-modal) .reply .social-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-right {
+  padding: 12px 6px 0 0;
+  overflow: hidden;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-search {
+  background: #f3f5f6;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 18px;
+  color: #6d7c86;
+  min-height: 46px;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-search svg {
+  width: 18px;
+  height: 18px;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-search input {
+  border: 0;
+  background: none;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--blue);
+  color: var(--blue);
+}
+
+:where(.twitter-layout, .twitter-modal) .twitter-search input:focus {
+  outline: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .people-panel,
+:where(.twitter-layout, .twitter-modal) .trends-panel {
+  border: 1px solid #edf0f1;
+  border-radius: 17px;
+  margin-top: 17px;
+  overflow: hidden;
+  background: #fafbfc;
+}
+
+:where(.twitter-layout, .twitter-modal) .people-panel h2,
+:where(.twitter-layout, .twitter-modal) .trends-panel h2 {
+  font-size: 19px;
+  letter-spacing: -.35px;
+  margin: 17px 16px;
+  font-weight: 750;
+}
+
+:where(.twitter-layout, .twitter-modal) .suggested-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+}
+
+:where(.twitter-layout, .twitter-modal) .suggested-person .avatar {
+  width: 39px;
+  height: 39px;
+}
+
+:where(.twitter-layout, .twitter-modal) .suggested-person>div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+:where(.twitter-layout, .twitter-modal) .suggested-person strong {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .suggested-person>div>span {
+  color: var(--muted);
+}
+
+:where(.twitter-layout, .twitter-modal) .follow-button {
+  font-size: 12px;
+  font-weight: 700;
+  background: #172127;
+  color: white;
+  border-radius: 30px;
+  padding: 8px 15px;
+  margin-left: auto;
+}
+
+:where(.twitter-layout, .twitter-modal) .follow-button.following {
+  background: white;
+  color: #172127;
+  box-shadow: inset 0 0 0 1px #d9dfe2;
+}
+
+:where(.twitter-layout, .twitter-modal) .people-panel p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 9px 16px 18px 64px;
+}
+
+:where(.twitter-layout, .twitter-modal) .trend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+  text-align: left;
+  width: 100%;
+  padding: 12px 16px;
+}
+
+:where(.twitter-layout, .twitter-modal) .trend:hover {
+  background: #f1f3f5;
+}
+
+:where(.twitter-layout, .twitter-modal) .trend>span {
+  font-size: 12px;
+  color: #7b8790;
+}
+
+:where(.twitter-layout, .twitter-modal) .trend>strong {
+  font-size: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .trend .trend-more {
+  position: absolute;
+  right: 16px;
+  top: 12px;
+}
+
+:where(.twitter-layout, .twitter-modal) .trend-more svg {
+  width: 17px;
+}
+
+:where(.twitter-layout, .twitter-modal) .trends-panel {
+  padding-bottom: 8px;
+}
+
+:where(.twitter-layout, .twitter-modal) .mobile-twitter-nav {
+  display: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .empty-search {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 30px;
+  text-align: center;
+  color: #75818a;
+}
+
+:where(.twitter-layout, .twitter-modal) .empty-search h2 {
+  font-size: 20px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+:where(.twitter-layout, .twitter-modal) .feed-heading {
+  padding: 9px 22px 18px;
+  font-size: 18px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.twitter-layout, .twitter-modal) .feed-preview {
+  padding-bottom: 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.twitter-layout, .twitter-modal) .feed-preview:hover {
+  background: #fafbfc;
+}
+
+:where(.twitter-layout, .twitter-modal) .feed-open {
+  display: block;
+  font-size: 14px;
+  color: var(--blue);
+  padding: 14px 0 5px;
+}
+
+:where(.twitter-layout, .twitter-modal) .feed-preview .tweet-copy {
+  font-size: 17px;
+}
+
+.twitter-modal {
+  border: 1px solid #e5e8df;
+  border-radius: 25px;
+  padding: 28px;
+  max-width: 490px;
+  width: calc(100% - 36px);
+  color: var(--ink);
+  box-shadow: 0 30px 100px #0003;
+  overflow: visible;
+}
+
+.twitter-modal::backdrop {
+  background: #1822224f;
+  backdrop-filter: blur(4px);
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-close {
+  position: absolute;
+  right: 17px;
+  top: 17px;
+  color: #7d857b;
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-title {
+  font-family: 'Bricolage Grotesque',sans-serif;
+  font-size: 28px;
+  margin: 7px 35px 30px 0;
+  font-weight: 650;
+  letter-spacing: -.5px;
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-tweet-input {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  border: 0;
+  resize: vertical;
+  padding: 5px 0;
+  font-size: 19px;
+  line-height: 1.5;
+  outline: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-bottom {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .word-example {
+  border-left: 2px solid var(--yellow);
+  padding-left: 15px;
+  margin: 24px 0;
+  color: #7c8476;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-list {
+  padding: 5px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-list-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-list-row>span[data-icon] {
+  color: var(--blue);
+}
+
+:where(.twitter-layout, .twitter-modal) .modal-list-row p {
+  margin: 0;
+}
+
+:where(.twitter-layout, .twitter-modal) .profile-hero {
+  height: 100px;
+  border-radius: 14px;
+  background: #d7e0c7;
+  margin-top: 34px;
+}
+
+:where(.twitter-layout, .twitter-modal) .profile-avatar {
+  height: 76px;
+  width: 76px;
+  border: 4px solid white;
+  margin: -37px 0 0 14px;
+  position: relative;
+}
+
+:where(.twitter-layout, .twitter-modal) .profile-info {
+  margin: 12px 15px 20px;
+}
+
+:where(.twitter-layout, .twitter-modal) .profile-info h2 {
+  margin: 0;
+  font-size: 23px;
+}
+
+:where(.twitter-layout, .twitter-modal) .profile-info p {
+  margin: 5px 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+:where(.twitter-layout, .twitter-modal) .profile-stats {
+  display: flex;
+  gap: 25px;
+  margin-top: 20px;
+}
+
+:where(.twitter-layout, .twitter-modal) .photo-modal {
+  max-width: 900px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+:where(.twitter-layout, .twitter-modal) .photo-modal img {
+  width: 100%;
+  border-radius: 15px;
+  display: block;
+}
+
+:where(.twitter-layout, .twitter-modal) .photo-modal .modal-close {
+  background: #fff;
+  right: 12px;
+  top: 12px;
+}
+
+.mobile-mode .twitter-layout {
+  display: block;
+  height: calc(100% - 55px - 62px);
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .twitter-sidebar,
+.mobile-mode :where(.twitter-layout, .twitter-modal) .twitter-right {
+  display: none;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .thread-column {
+  border: 0;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .thread-heading {
+  height: 48px;
+  padding: 0 10px;
+  gap: 16px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .thread-heading h1 {
+  font-size: 19px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .tweet {
+  padding: 13px 16px 0;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .tweet-copy {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 16px 0;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .tweet-meta {
+  font-size: 12px;
+  padding: 14px 0;
+  gap: 4px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .tweet-stats {
+  gap: 15px;
+  padding: 13px 0;
+  font-size: 12px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .tweet-media {
+  aspect-ratio: 2.45;
+  border-radius: 13px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply-compose {
+  padding: 13px 16px;
+  gap: 9px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply-compose input {
+  font-size: 15px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply-send {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply {
+  padding: 14px 16px 10px;
+  gap: 9px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply-heading {
+  font-size: 13px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply-copy {
+  font-size: 14px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply .avatar {
+  width: 35px;
+  height: 35px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .reply-heading .handle {
+  max-width: 120px;
+}
+
+.mobile-mode :where(.twitter-layout, .twitter-modal) .mobile-twitter-nav {
+  position: absolute;
+  bottom: 17px;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 7px 10px;
+  background: #ffffffed;
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+  height: 51px;
+  z-index: 10;
+}
+
+@media(min-width:1500px) {
+  .twitter-layout {
+    grid-template-columns: 240px 620px 350px;
+    max-width: 1262px;
+  }
+}
+
+@media(max-width:1200px) {
+  .twitter-layout {
+    grid-template-columns: 83px minmax(440px,600px) 300px;
+    max-width: 1035px;
+    gap: 0 20px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-sidebar {
+    padding-left: 6px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .nav-label,
+  :where(.twitter-layout, .twitter-modal) .account-text {
+    display: none;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .nav-item {
+    padding: 14px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-sidebar nav {
+    align-items: center;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-logo {
+    margin-left: 7px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .tweet-button {
+    height: 49px;
+    width: 49px;
+    margin: 8px 0 0;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .tweet-button>span[data-icon] {
+    display: block;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-account {
+    padding: 10px;
+    align-self: center;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-account>span[data-icon] {
+    display: none;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-right {
+    padding-right: 12px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .people-panel p {
+    margin-left: 16px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .suggested-person {
+    gap: 6px;
+    padding: 0 12px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .suggested-person .avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .suggested-person strong {
+    font-size: 12px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .suggested-person>div>span {
+    font-size: 11px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .follow-button {
+    padding: 7px 11px;
+  }
+}
+
+@media(max-width:1000px) and (min-width:701px) {
+  .twitter-layout {
+    grid-template-columns: 72px minmax(0,600px);
+    justify-content: center;
+    gap: 0 10px;
+  }
+
+  :where(.twitter-layout, .twitter-modal) .twitter-right {
+    display: none;
+  }
+}
+
+@media(max-width:700px) {
+  .mobile-mode .twitter-layout {
+    height: calc(100% - 50px - 62px);
+  }
+
+  .twitter-modal {
+    padding: 25px 23px;
+  }
+}
+
+@media(min-width:701px) {
+  .mobile-mode .twitter-layout {
+    height: calc(100% - 49px - 62px);
+  }
+}

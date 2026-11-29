@@ -62,8 +62,7 @@ const replies = [
   {id:"nia", name:"Nia Brooks", handle:"notesbynia", time:"8m", avatar:"nia", text:"whoever put the study guide in the group chat is goated 🫶", counts:[4,8,117]},
   {id:"maya", name:"Maya Chen", handle:"mayacreates", time:"5m", avatar:"maya", text:"update: the professor moved the deadline. that extra day came in clutch", counts:[6,12,182]},
   {id:"sam2", name:"Sam Rivera", handle:"samscribbles", time:"3m", avatar:"sam", text:"coffee after we all survive this?", counts:[1,0,26]},
-  {id:"jules2", name:"Jules", handle:"julestudies", time:"2m", avatar:"jules", text:"bet. same spot as last week ☕", counts:[0,1,18]},
-  {id:"jules3", name:"Jules", handle:"julestudies", time:"1m", avatar:"jules", text:"three hours arguing about fonts. we need to touch grass", counts:[2,1,19]}
+  {id:"jules2", name:"Jules", handle:"julestudies", time:"2m", avatar:"jules", text:"bet. same spot as last week ☕", counts:[0,1,18]}
 ];
 const originalTweet = "finals week setup. 4 assignments, 2 exams, and one very questionable sleep schedule 🫠";
 const storageKey = "slangpop.language-book.v1";
@@ -235,7 +234,7 @@ function showTranslation(anchor) {
 function setPopupPosition() {
   const popup = $("#translator");
   if (popup.hidden || !selectedAnchor || isMobile()) return;
-  if (window.innerWidth <= 920) {
+  if (window.innerWidth <= 1000) {
     popup.style.removeProperty("top");
     return;
   }
@@ -633,7 +632,7 @@ function finishOnboarding(startReading) {
 }
 function showModal(title, body, variant = "") {
   const dialog = $("#modal");
-  dialog.className = "app-modal " + variant;
+  dialog.className = "twitter-modal " + variant;
   $("#modal-content").innerHTML = iconButton("close-modal","Close","x","modal-close") + (title ? `<h2 class="modal-title">${escapeHTML(title)}</h2>` : "") + body;
   dialog.setAttribute("aria-label",title || "Study desk photo");
   if (!dialog.open) dialog.showModal();
