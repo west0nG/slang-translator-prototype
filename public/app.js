@@ -3,7 +3,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (iconPaths[name] || "") + "</svg>";
-const mark = '<span class="brand-mark">' + icon("pop") + "</span>";
+const mark = '<span class="footnote-mark" aria-hidden="true"><span>f</span><sup>1</sup></span>';
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 
 function iconButton(action, label, name, extraClass = "") {
@@ -12,40 +12,46 @@ function iconButton(action, label, name, extraClass = "") {
 
 const dictionary = {
   cooked: {
-    phrase: "I’m cooked", en: "I’m in serious trouble.", tone: "downbeat", label: "Bad news", emoji: "🍳",
+    phrase: "I’m cooked", en: "I’m in serious trouble.", tone: "downbeat", label: "Bad news", note: 1,
     context: "Alex is joking that he’s in trouble because the exam is tomorrow and he has barely started studying.",
     example: "I left my charger at home before a nine-hour flight. I’m cooked.",
     pattern: /\bI[’']m cooked\b/gi
   },
   lockin: {
-    phrase: "lock in", en: "Focus and give it your full attention.", tone: "neutral", label: "Focus", emoji: "🔒",
+    phrase: "lock in", en: "Focus and give it your full attention.", tone: "neutral", label: "Focus", note: 2,
     context: "Jules is putting their phone away to study without distractions.",
     example: "Phone on silent. Time to lock in.",
     pattern: /\block in\b/gi
   },
   nocap: {
-    phrase: "no cap", en: "I’m being completely honest.", tone: "neutral", label: "Sincere", emoji: "🧢",
+    phrase: "no cap", en: "I’m being completely honest.", tone: "neutral", label: "Sincere", note: 3,
     context: "Sam is emphasizing how much the practice questions really helped.",
     example: "That was the best coffee I’ve had all year, no cap.",
     pattern: /\bno cap\b/gi
   },
   goated: {
-    phrase: "goated", en: "So good it ranks among the best.", tone: "upbeat", label: "Compliment", emoji: "🐐",
+    phrase: "goated", en: "So good it ranks among the best.", tone: "upbeat", label: "Compliment", note: 4,
     context: "Nia is giving high praise to the person who shared the study guide.",
     example: "This playlist is goated. I’ve listened to it all week.",
     pattern: /\bgoated\b/gi
   },
   clutch: {
-    phrase: "came in clutch", en: "Helped right when it mattered most.", tone: "upbeat", label: "Helpful", emoji: "🤝",
+    phrase: "came in clutch", en: "Helped right when it mattered most.", tone: "upbeat", label: "Helpful", note: 5,
     context: "The deadline extension gave Maya extra time when she needed it.",
     example: "Your spare charger came in clutch during the presentation.",
     pattern: /\bcame in clutch\b/gi
   },
   bet: {
-    phrase: "bet", en: "Sounds good. I’m in.", tone: "upbeat", label: "Agreement", emoji: "✅",
+    phrase: "bet", en: "Sounds good. I’m in.", tone: "upbeat", label: "Agreement", note: 6,
     context: "Jules is agreeing to get coffee and confirming where to meet.",
     example: "Pizza after class? Bet.",
     pattern: /\bbet\b/gi
+  },
+  touchgrass: {
+    phrase: "touch grass", en: "Take a break from being online.", tone: "downbeat", label: "A dig", note: 7,
+    context: "Jules is teasing the group for spending too much time arguing online.",
+    example: "You’ve been arguing with strangers all afternoon. Go touch grass.",
+    pattern: /\btouch grass\b/gi
   }
 };
 const toneFilters = {all: "All", upbeat: "Upbeat", downbeat: "Downbeat", neutral: "Neutral"};
@@ -56,7 +62,8 @@ const replies = [
   {id:"nia", name:"Nia Brooks", handle:"notesbynia", time:"8m", avatar:"nia", text:"whoever put the study guide in the group chat is goated 🫶", counts:[4,8,117]},
   {id:"maya", name:"Maya Chen", handle:"mayacreates", time:"5m", avatar:"maya", text:"update: the professor moved the deadline. that extra day came in clutch", counts:[6,12,182]},
   {id:"sam2", name:"Sam Rivera", handle:"samscribbles", time:"3m", avatar:"sam", text:"coffee after we all survive this?", counts:[1,0,26]},
-  {id:"jules2", name:"Jules", handle:"julestudies", time:"2m", avatar:"jules", text:"bet. same spot as last week ☕", counts:[0,1,18]}
+  {id:"jules2", name:"Jules", handle:"julestudies", time:"2m", avatar:"jules", text:"bet. same spot as last week ☕", counts:[0,1,18]},
+  {id:"jules3", name:"Jules", handle:"julestudies", time:"1m", avatar:"jules", text:"three hours arguing about fonts. we need to touch grass", counts:[2,1,19]}
 ];
 const originalTweet = "finals week setup. 4 assignments, 2 exams, and one very questionable sleep schedule 🫠";
 const storageKey = "slangpop.language-book.v1";
@@ -103,12 +110,23 @@ const isMobile = () => smallScreen.matches || deviceChoice === "mobile";
 function renderIcons(root = document) {
   $$("[data-icon]", root).forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 }
-function notify(message) {
+function notify(message, clipped = false) {
   const toast = $("#toast");
-  toast.innerHTML = icon("check") + "<span>" + escapeHTML(message) + "</span>";
+  toast.classList.toggle("clip-ticket", clipped);
+  toast.innerHTML = icon(clipped ? "paperclip" : "check") +
+    `<span role="status">${escapeHTML(message)}</span>` +
+    (clipped ? '<button class="primary-button" data-action="book">Open book</button>' : "");
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 1550);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, clipped ? 5000 : 1800);
+}
+function footnoteNumber(word) {
+  return `<sup class="note-number" aria-hidden="true">${word.note}</sup>`;
+}
+function clipButton(action, label, saved = false) {
+  return `<button class="clip-button" data-action="${action}" aria-label="${label}" title="${label}" aria-pressed="${saved}">
+    ${icon("paperclip")}
+  </button>`;
 }
 function highlightText(text) {
   const matches = [];
@@ -121,7 +139,7 @@ function highlightText(text) {
   for (const match of matches) {
     if (match.start < cursor) continue;
     output += escapeHTML(text.slice(cursor, match.start));
-    output += `<button class="slang" data-term="${match.id}" aria-label="Translate ${escapeHTML(match.text)}">${escapeHTML(match.text)}</button>`;
+    output += `<button class="slang" data-term="${match.id}" aria-label="Translate ${escapeHTML(match.text)}">${escapeHTML(match.text)}${footnoteNumber(dictionary[match.id])}</button>`;
     cursor = match.start + match.text.length;
   }
   return output + escapeHTML(text.slice(cursor));
@@ -217,7 +235,7 @@ function showTranslation(anchor) {
 function setPopupPosition() {
   const popup = $("#translator");
   if (popup.hidden || !selectedAnchor || isMobile()) return;
-  if (window.innerWidth < 1001) {
+  if (window.innerWidth <= 920) {
     popup.style.removeProperty("top");
     return;
   }
@@ -235,17 +253,38 @@ function renderTranslation() {
   if (!word || view !== "twitter") return;
   const saved = Object.hasOwn(book, activeTerm);
   const saveLabel = saved ? "Remove from language book" : "Save to language book";
-  const saveGlyph = saved ? "bookmarkCheck" : "bookmark";
-  if (isMobile()) {
+  const mobile = isMobile();
+  if (mobile) {
     island.classList.add("active");
     if (!islandExpanded) {
-      island.innerHTML = `<button class="island-peek" data-action="expand" aria-label="Expand translation">${mark}<strong>${word.phrase}</strong>${icon("chevron")}</button>`;
+      island.innerHTML = `<button class="island-peek" data-action="expand" aria-label="Expand translation">${mark}<strong>${word.phrase}${footnoteNumber(word)}</strong>${icon("chevron")}</button>`;
       return;
     }
     island.classList.add("expanded");
-    island.innerHTML = `<div class="island-top">${mark}${iconButton("collapse","Collapse translation","chevron")}</div><div class="island-main"><div><p class="island-phrase">${word.phrase}</p><p class="island-en">${word.en}</p></div>${iconButton("save",saveLabel,saveGlyph,"island-save" + (saved?" saved":""))}</div><div class="island-actions">${iconButton("book","Open language book","book","book-link")}</div>`;
-  } else {
-    popup.innerHTML = `<div class="translator-top">${mark}${iconButton("close-popup","Close translation","x")}</div><div class="translation-content"><h2 class="translation-phrase">${word.phrase}</h2><p class="translation-en">${word.en}</p></div><div class="translation-actions">${iconButton("save",saveLabel,saveGlyph,"save-slang" + (saved?" saved":""))}${iconButton("book","Open language book","book","book-link")}</div>`;
+  }
+  const target = mobile ? island : popup;
+  const close = mobile
+    ? iconButton("collapse", "Collapse translation", "chevron")
+    : iconButton("close-popup", "Close translation", "x");
+  target.innerHTML = `
+    <div class="translation-sheet" data-tone="${word.tone}">
+      <header class="translation-heading">
+        <span class="translation-brand">${mark} footnote</span>
+        ${close}
+      </header>
+      <div class="translation-main">
+        <div>
+          <h2 class="translation-phrase">${word.phrase}${footnoteNumber(word)}</h2>
+          <p class="translation-en">${word.en}</p>
+        </div>
+        ${clipButton("save", saveLabel, saved)}
+      </div>
+      <footer class="translation-footer">
+        ${toneStamp(word)}
+        ${iconButton("book", "Open language book", "book", "book-link")}
+      </footer>
+    </div>`;
+  if (!mobile) {
     popup.hidden = false;
     setPopupPosition();
   }
@@ -263,7 +302,7 @@ function toggleSaved(id, post, announce = true) {
   updateBookDot();
   renderTranslation();
   if (view === "book") renderBook();
-  if (announce) notify(saved ? "Removed from language book" : "Saved to language book");
+  if (announce) notify(saved ? "Removed from language book" : "Clipped to your language book", !saved);
 }
 function activePost() {
   const id = selectedAnchor?.closest("article")?.id.slice("post-".length);
@@ -284,23 +323,41 @@ function applyPower() {
   button.setAttribute("aria-pressed",String(enabled));
   button.setAttribute("aria-label",enabled ? "Pause automatic detection" : "Resume automatic detection");
   button.title = button.getAttribute("aria-label");
+  const setting = $('[data-action="toggle-detection"]');
+  if (setting) {
+    setting.setAttribute("aria-pressed", String(enabled));
+    $(".setting-state", setting).textContent = enabled ? "On" : "Off";
+  }
+}
+function toggleDetection() {
+  enabled = !enabled;
+  writeStorage("slangpop.detection.v1", enabled);
+  applyPower();
+  clearDetection();
+  scheduleDetection();
 }
 function switchView(next, updateHash = true) {
   view = next;
+  const reading = next === "twitter";
   $("#twitter-view").hidden = next !== "twitter";
-  $("#book-view").hidden = next !== "book";
-  $("#twitter-button").classList.toggle("selected",next === "twitter");
-  $("#book-button").classList.toggle("selected",next === "book");
-  $("#twitter-button").setAttribute("aria-pressed",String(next === "twitter"));
-  $("#book-button").setAttribute("aria-pressed",String(next === "book"));
-  if (updateHash && location.hash !== "#" + next) location.hash = next;
-  if (next === "book") {
-    observer?.disconnect();
-    clearTimeout(detectionTimer);
-    renderBook();
-  } else {
+  $("#book-view").hidden = reading;
+  $("#twitter-button").classList.toggle("selected", reading);
+  $("#book-button").classList.toggle("selected", !reading);
+  $("#twitter-button").setAttribute("aria-pressed", String(reading));
+  $("#book-button").setAttribute("aria-pressed", String(!reading));
+  if (next !== "book") {
     practice = null;
     detailWord = "";
+  }
+  if (updateHash && location.hash !== "#" + next) location.hash = next;
+  if (!reading) {
+    $("#toast").hidden = true;
+    observer?.disconnect();
+    clearTimeout(detectionTimer);
+    if (next === "settings") renderSettings();
+    else renderBook();
+    $("#book-view").scrollTop = 0;
+  } else {
     scheduleDetection();
   }
   renderTranslation();
@@ -336,6 +393,27 @@ function sourceLine(entry) {
   const handle = entry.source?.handle ? `@${escapeHTML(entry.source.handle)}` : "";
   return [handle, bookDate(entry.savedAt)].filter(Boolean).join(" · ");
 }
+function bookNavigation(active) {
+  return `<nav class="notebook-nav" aria-label="Notebook">
+    <button data-view="book" aria-current="${active === "book" ? "page" : "false"}"><span>Language book</span></button>
+    <button data-view="settings" aria-current="${active === "settings" ? "page" : "false"}"><span>Settings</span></button>
+  </nav>`;
+}
+function renderSettings() {
+  $("#book-view").innerHTML = `
+    <div class="notebook-shell notebook-settings">
+      <header class="notebook-header"><h1>Settings</h1></header>
+      <div class="settings-list">
+        <button class="settings-row" data-action="toggle-detection" aria-pressed="${enabled}">
+          <span>Automatic detection</span><span class="setting-state" aria-hidden="true">${enabled ? "On" : "Off"}</span>
+        </button>
+        <button class="settings-row" data-action="onboarding">
+          <span>Replay onboarding</span>${icon("arrowRight")}
+        </button>
+      </div>
+      ${bookNavigation("settings")}
+    </div>`;
+}
 function renderBook() {
   if (practice) { renderPractice(); return; }
   if (detailWord && book[detailWord]) { renderWordDetail(); return; }
@@ -352,15 +430,19 @@ function renderBook() {
   $("#book-view").innerHTML = `
     <div class="notebook-shell">
       <header class="notebook-header">
-        <h1 tabindex="-1">Language book</h1>
+        <div>
+          <h1 tabindex="-1">Language book</h1>
+          <p class="notebook-count">${counts.all} saved ${counts.all === 1 ? "phrase" : "phrases"}</p>
+        </div>
         ${iconButton("practice", "Practice flashcards", "cards", "notebook-practice")}
       </header>
       <label class="notebook-search">
         ${icon("search")}
-        <input id="book-search" type="search" placeholder="Search saved phrases" aria-label="Search saved phrases" value="${escapeHTML(searchTerm)}">
+        <input id="book-search" type="search" placeholder="Look something up…" aria-label="Search saved phrases" value="${escapeHTML(searchTerm)}">
       </label>
       <div class="notebook-tabs" role="group" aria-label="Filter by tone">${tabs}</div>
       <div id="book-entries" class="notebook-page"></div>
+      ${bookNavigation("book")}
     </div>`;
   renderBookEntries();
 }
@@ -372,9 +454,9 @@ function renderBookEntries() {
     const hasSaved = Object.keys(book).length > 0;
     const text = hasSaved ? "No matching phrases" : "No saved phrases yet";
     page.innerHTML = `<div class="notebook-empty">
-      ${icon(hasSaved ? "search" : "bookmark")}
+      ${icon(hasSaved ? "search" : "paperclip")}
       <p role="status">${text}</p>
-      ${hasSaved ? "" : '<button class="notebook-primary" data-action="thread">Back to reading</button>'}
+      ${hasSaved ? "" : '<button class="primary-button" data-action="thread">Back to reading</button>'}
     </div>`;
     return;
   }
@@ -390,8 +472,8 @@ function renderBookEntries() {
     .map(([label, ids]) => `<section class="notebook-group">
       <h2>${label}</h2>
       <ul>${ids.map(id => `<li><button class="notebook-row" data-word="${id}">
+        <span class="notebook-index-number" aria-hidden="true">${String(dictionary[id].note).padStart(2, "0")}</span>
         ${notebookEntry(dictionary[id], book[id])}
-        <span class="notebook-row-arrow">${icon("arrowRight")}</span>
       </button></li>`).join("")}</ul>
     </section>`).join("");
 }
@@ -403,8 +485,10 @@ function notebookEntry(word, entry) {
       ${toneStamp(word)}
     </span>
     <span class="notebook-meaning">${word.en}</span>
-    ${entry.source?.text ? `<span class="notebook-excerpt">“${escapeHTML(entry.source.text)}”</span>` : ""}
-    ${source ? `<span class="notebook-source">${source}</span>` : ""}
+    ${entry.source?.text || source ? `<span class="notebook-excerpt">
+      ${entry.source?.text ? `“${escapeHTML(entry.source.text)}”` : ""}
+      ${source ? `<span class="notebook-source">${source}</span>` : ""}
+    </span>` : ""}
   </span>`;
 }
 function openWordDetail(id) {
@@ -426,9 +510,9 @@ function renderWordDetail() {
         <button class="notebook-back" data-action="back-to-book">${icon("arrowLeft")} Language book</button>
         ${iconButton("delete-word", "Remove from language book", "trash", "notebook-delete")}
       </header>
-      <article class="notebook-index" data-tone="${word.tone}">
+      <article class="notebook-index">
         ${toneStamp(word)}
-        <h1 id="word-detail-title" tabindex="-1">${word.phrase}</h1>
+        <h1 id="word-detail-title" tabindex="-1">${word.phrase}${footnoteNumber(word)}</h1>
         <p class="notebook-definition">${word.en}</p>
         ${source?.text ? `<div class="notebook-context">
           <h2>Where you saw it</h2>
@@ -446,6 +530,7 @@ function renderWordDetail() {
           ${icon(entry.learned ? "checkCircle" : "check")}${entry.learned ? "Learned" : "Mark as learned"}
         </button>
       </article>
+      ${bookNavigation("book")}
     </div>`;
 }
 function backToBook() {
@@ -470,7 +555,7 @@ function renderPractice() {
     return;
   }
   const word = dictionary[ids[index]];
-  $("#book-view").innerHTML = `<div class="practice-area">${header}<button class="flashcard" data-action="flip" data-tone="${word.tone}" aria-label="Flip flashcard" aria-pressed="${flipped}"><span class="word-emoji">${word.emoji}</span><h2>${word.phrase}</h2>${flipped?`<p class="flashcard-en">${word.en}</p>`:'<span class="flip-cue">' + icon("flip") + '</span>'}</button><div class="practice-actions">${flipped?iconButton("again","Keep learning","rotate","again-button") + iconButton("known","Mark as learned","check","known-button"):iconButton("flip","Reveal meaning","eye")}</div></div>`;
+  $("#book-view").innerHTML = `<div class="practice-area">${header}<button class="flashcard" data-action="flip" aria-label="Flip flashcard" aria-pressed="${flipped}">${toneStamp(word)}<h2>${word.phrase}${footnoteNumber(word)}</h2>${flipped?`<p class="flashcard-en">${word.en}</p>`:'<span class="flip-cue">' + icon("flip") + '</span>'}</button><div class="practice-actions">${flipped?iconButton("again","Keep learning","rotate","again-button") + iconButton("known","Mark as learned","check","known-button"):iconButton("flip","Reveal meaning","eye")}</div></div>`;
 }
 function gradeCard(learned) {
   if (!practice || !practice.flipped || practice.index >= practice.ids.length) return;
@@ -494,14 +579,14 @@ function renderOnboarding() {
   const post = replies[0];
   const steps = [
     {title: "Spot the slang", instruction: "The meaning pops up as you read.", action: "onboarding-next", label: "Continue", glyph: "arrowRight"},
-    {title: "Save a phrase", instruction: "Bookmark it to keep the meaning and the original post.", action: "onboarding-save", label: "Save phrase", glyph: "bookmark"},
+    {title: "Clip a phrase", instruction: "Save it with the post where you found it.", action: "onboarding-save", label: "Save phrase", glyph: "paperclip"},
     {title: "Open your book", instruction: "Find the phrase you just saved.", action: "onboarding-finish", label: "Start reading", glyph: "arrowRight"}
   ];
   const step = steps[onboardingStep - 1];
-  const markInPost = escapeHTML(post.text).replace(word.phrase, `<mark>${word.phrase}</mark>`);
+  const markInPost = escapeHTML(post.text).replace(word.phrase, `<mark class="marker">${word.phrase}${footnoteNumber(word)}</mark>`);
   const translation = `<div class="onboarding-meaning" data-tone="${word.tone}">
-    <div><strong>${word.phrase}</strong><p>${word.en}</p></div>
-    ${onboardingStep === 2 ? `<button class="onboarding-bookmark" data-action="onboarding-save" aria-label="Bookmark sample phrase" title="Bookmark sample phrase">${icon("bookmark")}</button>` : ""}
+    <div><strong>${word.phrase}${footnoteNumber(word)}</strong><p>${word.en}</p></div>
+    ${onboardingStep === 2 ? clipButton("onboarding-save", "Clip sample phrase", Boolean(book.cooked)) : ""}
   </div>`;
   const preview = onboardingStep === 3 ?
     `<div class="onboarding-book">
@@ -514,6 +599,7 @@ function renderOnboarding() {
     </div></div>${translation}`;
   $("#onboarding").innerHTML = `
     <div class="onboarding-header">
+      <span class="onboarding-brand">${mark}<span>footnote</span></span>
       <span class="onboarding-progress" role="img" aria-label="Step ${onboardingStep} of 3">
         ${steps.map((_, index) => `<span class="${onboardingStep === index + 1 ? "current" : ""}"></span>`).join("")}
       </span>
@@ -523,7 +609,7 @@ function renderOnboarding() {
     <div class="onboarding-copy">
       <h1 id="onboarding-title" tabindex="-1">${step.title}</h1>
       <p>${step.instruction}</p>
-      <button class="notebook-primary" data-action="${step.action}">${step.label}${icon(step.glyph)}</button>
+      <button class="primary-button" data-action="${step.action}">${step.label}${icon(step.glyph)}</button>
     </div>`;
 }
 function advanceOnboarding() {
@@ -604,6 +690,7 @@ function closeTranslation() {
 }
 function handleAction(name) {
   switch(name) {
+    case "toggle-detection": toggleDetection(); break;
     case "onboarding": openOnboarding(); break;
     case "onboarding-next": case "onboarding-save": advanceOnboarding(); break;
     case "onboarding-skip": finishOnboarding(false); break;
@@ -613,7 +700,10 @@ function handleAction(name) {
     case "replay": replay(); break;
     case "close-popup": case "collapse": closeTranslation(); break;
     case "expand": islandExpanded = true; renderTranslation(); break;
-    case "save": toggleSaved(activeTerm, activePost()); break;
+    case "save":
+      toggleSaved(activeTerm, activePost());
+      $(isMobile() ? '#island [data-action="save"]' : '#translator [data-action="save"]')?.focus({preventScroll: true});
+      break;
     case "book": $("#modal").close(); switchView("book"); break;
     case "practice": startPractice(); break;
     case "end-practice": practice = null; renderBook(); $(".notebook-practice").focus(); break;
@@ -691,7 +781,8 @@ document.addEventListener("click", async event => {
     return;
   }
   if (button.id==="power-button") {
-    enabled=!enabled;writeStorage("slangpop.detection.v1",enabled);applyPower();clearDetection();scheduleDetection();return;
+    toggleDetection();
+    return;
   }
   if (button.id==="compose-button") {openCompose();return;}
   if (button.id==="replay-button") {replay();return;}
@@ -728,7 +819,10 @@ smallScreen.addEventListener("change",applyDevice);
 window.addEventListener("storage",event=>{if(event.key===storageKey){book=readBook();updateBookDot();if(view==="book"){practice=null;renderBook();}renderTranslation();}});
 function readRoute() {
   const hash=location.hash.slice(1);
-  if(hash==="book"){if(view!=="book")switchView("book",false);return;}
+  if (hash === "book" || hash === "settings") {
+    if (view !== hash) switchView(hash, false);
+    return;
+  }
   if(view!=="twitter")switchView("twitter",false);
   if(hash.startsWith("post-")){
     renderThread("thread");
