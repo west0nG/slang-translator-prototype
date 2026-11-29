@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="twitter.css">
     <link rel="stylesheet" href="notebook.css">
     <script src="icons.js" defer></script>
+    <script src="island-motion.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -34,7 +35,7 @@
     <main class="stage" id="stage">
       <div class="device" id="device">
         <div class="phone-status"><span>9:41</span><span class="phone-status-icons"><span data-icon="signal"></span><span data-icon="wifi"></span><span data-icon="battery"></span></span></div>
-        <div id="island" class="dynamic-island" aria-live="polite"></div>
+        <div id="island" class="dynamic-island" data-state="idle" aria-live="polite"><div class="island-content"></div></div>
         <section class="twitter-layout" id="twitter-view" aria-label="Twitter prototype">
           <aside class="twitter-sidebar">
             <a href="#twitter" class="twitter-logo" aria-label="Twitter home"><span data-icon="twitter"></span></a>

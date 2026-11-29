@@ -88,7 +88,9 @@ let threadMode = "thread";
 let deviceChoice = "desktop";
 let activeTerm = "";
 let selectedAnchor = null;
-let islandExpanded = true;
+let islandState = "summary";
+let islandScrollOrigin = 0;
+let autoOpenAfter = 0;
 let userReplies = [];
 let userTweets = [];
 let seen = new Set();
@@ -105,19 +107,34 @@ let replyTarget = "";
 const socialState = new Map();
 const smallScreen = window.matchMedia("(max-width: 700px)");
 const isMobile = () => smallScreen.matches || deviceChoice === "mobile";
+const threadScroller = $("#thread-scroller");
+const islandMotion = new IslandMotion($("#island"), {
+  collapse: side => setIslandState("peek", side),
+  expand: () => setIslandState("detail")
+});
 
 function renderIcons(root = document) {
   $$("[data-icon]", root).forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 }
-function notify(message, clipped = false) {
+function notify(message, clippedWord = "") {
   const toast = $("#toast");
+  const clipped = Boolean(clippedWord);
+  (clipped && isMobile() ? $("#device") : document.body).append(toast);
   toast.classList.toggle("clip-ticket", clipped);
+  toast.classList.toggle("phone-ticket", clipped && isMobile());
   toast.innerHTML = icon(clipped ? "paperclip" : "check") +
     `<span role="status">${escapeHTML(message)}</span>` +
-    (clipped ? '<button class="primary-button" data-action="book">Open book</button>' : "");
+    (clipped ? `<button class="primary-button" data-action="open-clipped-word" data-clipped-word="${clippedWord}">Open book</button>` : "");
   toast.hidden = false;
+  enterFootnotePanel(toast, 20, 260);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, clipped ? 5000 : 1800);
+  toastTimer = setTimeout(() => {
+    const leave = toast.animate(
+      reduceMotion.matches ? [{opacity: 1}, {opacity: 0}] : [{opacity: 1}, {opacity: 0, translate: "0 9px"}],
+      {duration: 150, easing: "ease-in"}
+    );
+    leave.onfinish = () => { toast.hidden = true; };
+  }, clipped ? 4000 : 1800);
 }
 function footnoteNumber(word) {
   return `<sup class="note-number" aria-hidden="true">${word.note}</sup>`;
@@ -195,6 +212,7 @@ function clearDetection() {
   seen = new Set();
   activeTerm = "";
   selectedAnchor = null;
+  autoOpenAfter = 0;
   $$(".slang").forEach(node => node.classList.remove("selected-slang","detected"));
   renderTranslation();
 }
@@ -210,8 +228,10 @@ function observeWords() {
     entries.forEach(entry => {
       if (entry.isIntersecting) entry.target.classList.add("detected");
     });
-    if ($("#modal").open) return;
-    const bounds = $("#thread-scroller").getBoundingClientRect();
+    const mobile = isMobile();
+    if ($("#modal").open || (mobile && performance.now() < autoOpenAfter)) return;
+    if (mobile && activeTerm && islandState !== "peek") return;
+    const bounds = threadScroller.getBoundingClientRect();
     const inView = node => {
       const rect = node.getBoundingClientRect();
       return rect.top >= bounds.top + 48 && rect.bottom <= bounds.bottom + 1;
@@ -226,7 +246,8 @@ function showTranslation(anchor) {
   seen.add(anchor);
   activeTerm = anchor.dataset.term;
   selectedAnchor = anchor;
-  islandExpanded = true;
+  islandState = "summary";
+  islandScrollOrigin = threadScroller.scrollTop;
   $$(".slang.selected-slang").forEach(node => node.classList.remove("selected-slang"));
   anchor.classList.add("detected","selected-slang");
   renderTranslation();
@@ -243,33 +264,30 @@ function setPopupPosition() {
   const preferred = anchor.top - bounds.top - 85;
   popup.style.top = Math.max(16, Math.min(preferred, bounds.height - popup.offsetHeight - 22)) + "px";
 }
-function renderTranslation() {
-  const popup = $("#translator"), island = $("#island");
+function renderTranslation(side = 0) {
+  const popup = $("#translator");
   const word = dictionary[activeTerm];
-  popup.hidden = true;
-  island.className = "dynamic-island";
-  island.innerHTML = "";
-  if (!word || view !== "twitter") return;
+  const mobile = isMobile();
+  const translating = Boolean(word) && view === "twitter";
+  if (!translating || !mobile) {
+    islandMotion.render("idle", "", "", {immediate: !mobile || view !== "twitter"});
+  }
+  if (!translating || mobile) popup.hidden = true;
+  if (!translating) return;
   const saved = Object.hasOwn(book, activeTerm);
   const saveLabel = saved ? "Remove from language book" : "Save to language book";
-  const mobile = isMobile();
   if (mobile) {
-    island.classList.add("active");
-    if (!islandExpanded) {
-      island.innerHTML = `<button class="island-peek" data-action="expand" aria-label="Expand translation">${mark}<strong>${word.phrase}${footnoteNumber(word)}</strong>${icon("chevron")}</button>`;
-      return;
-    }
-    island.classList.add("expanded");
+    const html = islandState === "peek"
+      ? `<button class="island-peek" data-action="expand" aria-label="Expand translation">${mark}<strong>${word.phrase}${footnoteNumber(word)}</strong>${icon("chevron")}</button>`
+      : islandPanel(word, saveLabel, saved);
+    islandMotion.render(islandState, activeTerm, html, {side});
+    return;
   }
-  const target = mobile ? island : popup;
-  const close = mobile
-    ? iconButton("collapse", "Collapse translation", "chevron")
-    : iconButton("close-popup", "Close translation", "x");
-  target.innerHTML = `
+  popup.innerHTML = `
     <div class="translation-sheet" data-tone="${word.tone}">
       <header class="translation-heading">
         <span class="translation-brand">${mark} footnote</span>
-        ${close}
+        ${iconButton("close-popup", "Close translation", "x")}
       </header>
       <div class="translation-main">
         <div>
@@ -283,9 +301,50 @@ function renderTranslation() {
         ${iconButton("book", "Open language book", "book", "book-link")}
       </footer>
     </div>`;
-  if (!mobile) {
-    popup.hidden = false;
-    setPopupPosition();
+  popup.hidden = false;
+  setPopupPosition();
+}
+function islandPanel(word, saveLabel, saved) {
+  const detailed = islandState === "detail";
+  const post = activePost();
+  const context = replies.includes(post) ? word.context : post?.text;
+  return `<div class="island-panel">
+    <header class="island-heading">
+      <span class="island-brand">${mark} footnote</span>
+      ${iconButton("collapse", "Collapse translation", "chevron")}
+    </header>
+    <div class="island-main">
+      <button class="island-more" data-action="island-more" aria-expanded="${detailed}" aria-label="${detailed ? "Hide context" : "Show context"}">
+        <span class="island-phrase">${word.phrase}${footnoteNumber(word)}</span>
+        <span class="island-meaning">${word.en}</span>
+        <span class="island-more-cue">${icon("chevron")}</span>
+      </button>
+      ${clipButton("save", saveLabel, saved)}
+    </div>
+    ${detailed ? `<div class="island-details">
+      ${context ? `<p>${escapeHTML(context)}</p>` : ""}
+      <p><strong>Example</strong> ${escapeHTML(word.example)}</p>
+    </div>` : ""}
+    <footer class="island-footer">
+      ${toneStamp(word)}
+      ${iconButton("book", "Open language book", "book", "book-link")}
+    </footer>
+  </div>`;
+}
+function setIslandState(state, side = 0) {
+  if (!activeTerm || view !== "twitter" || state === islandState) return;
+  islandState = state;
+  islandScrollOrigin = threadScroller.scrollTop;
+  if (state === "peek") autoOpenAfter = performance.now() + 320;
+  renderTranslation(side);
+}
+function handleThreadScroll() {
+  setPopupPosition();
+  if (!isMobile() || view !== "twitter") return;
+  const now = performance.now();
+  if (now < autoOpenAfter) autoOpenAfter = now + 320;
+  if (activeTerm && islandState !== "peek" && Math.abs(threadScroller.scrollTop - islandScrollOrigin) >= 120) {
+    setIslandState("peek");
   }
 }
 function updateBookDot() { $(".book-dot").hidden = !Object.keys(book).length; }
@@ -301,7 +360,8 @@ function toggleSaved(id, post, announce = true) {
   updateBookDot();
   renderTranslation();
   if (view === "book") renderBook();
-  if (announce) notify(saved ? "Removed from language book" : "Clipped to your language book", !saved);
+  if (announce) notify(saved ? "Removed from language book" : "Clipped to your language book", saved ? "" : id);
+  return !saved;
 }
 function activePost() {
   const id = selectedAnchor?.closest("article")?.id.slice("post-".length);
@@ -314,6 +374,7 @@ function applyDevice() {
     button.classList.toggle("selected",selected);
     button.setAttribute("aria-pressed",String(selected));
   });
+  islandScrollOrigin = threadScroller.scrollTop;
   renderTranslation();
   if (view === "twitter") scheduleDetection();
 }
@@ -336,6 +397,7 @@ function toggleDetection() {
   scheduleDetection();
 }
 function switchView(next, updateHash = true) {
+  const previous = view;
   view = next;
   const reading = next === "twitter";
   $("#twitter-view").hidden = next !== "twitter";
@@ -356,7 +418,9 @@ function switchView(next, updateHash = true) {
     if (next === "settings") renderSettings();
     else renderBook();
     $("#book-view").scrollTop = 0;
+    if (previous === "twitter" && next === "book") enterFootnotePanel($("#book-view"), 34, 300);
   } else {
+    islandScrollOrigin = threadScroller.scrollTop;
     scheduleDetection();
   }
   renderTranslation();
@@ -683,11 +747,18 @@ function replay() {
   scheduleDetection();
 }
 function closeTranslation() {
-  if (isMobile()) { islandExpanded = false; }
-  else { activeTerm = ""; selectedAnchor?.classList.remove("selected-slang"); selectedAnchor = null; }
+  if (isMobile()) {
+    const restoreFocus = $("#island").contains(document.activeElement);
+    setIslandState("peek");
+    if (restoreFocus) $("#island .island-peek")?.focus({preventScroll: true});
+    return;
+  }
+  activeTerm = "";
+  selectedAnchor?.classList.remove("selected-slang");
+  selectedAnchor = null;
   renderTranslation();
 }
-function handleAction(name) {
+function handleAction(name, button) {
   switch(name) {
     case "toggle-detection": toggleDetection(); break;
     case "onboarding": openOnboarding(); break;
@@ -697,11 +768,35 @@ function handleAction(name) {
     case "close-modal": $("#modal").close(); break;
     case "thread": $("#modal").close(); switchView("twitter"); renderThread("thread"); break;
     case "replay": replay(); break;
-    case "close-popup": case "collapse": closeTranslation(); break;
-    case "expand": islandExpanded = true; renderTranslation(); break;
-    case "save":
-      toggleSaved(activeTerm, activePost());
-      $(isMobile() ? '#island [data-action="save"]' : '#translator [data-action="save"]')?.focus({preventScroll: true});
+    case "close-popup": closeTranslation(); break;
+    case "collapse": closeTranslation(); break;
+    case "expand":
+      setIslandState("summary");
+      $("#island .island-more")?.focus({preventScroll: true});
+      break;
+    case "island-more":
+      setIslandState(islandState === "detail" ? "summary" : "detail");
+      $("#island .island-more")?.focus({preventScroll: true});
+      break;
+    case "save": {
+      const initialColor = getComputedStyle(button).color;
+      const saved = toggleSaved(activeTerm, activePost());
+      const clip = $(isMobile() ? '#island [data-action="save"]' : '#translator [data-action="save"]');
+      clip?.focus({preventScroll: true});
+      if (saved && !reduceMotion.matches) clip?.animate(
+        [
+          {scale: 1, color: initialColor},
+          {scale: .83, offset: .25},
+          {scale: 1.14, offset: .65},
+          {scale: 1, color: getComputedStyle(clip).color}
+        ],
+        {duration: 260, easing: "ease-out"}
+      );
+      break;
+    }
+    case "open-clipped-word":
+      switchView("book");
+      openWordDetail(button.dataset.clippedWord);
       break;
     case "book": $("#modal").close(); switchView("book"); break;
     case "practice": startPractice(); break;
@@ -743,7 +838,7 @@ document.addEventListener("click", async event => {
   if (d.device) {deviceChoice = d.device;applyDevice();return;}
   if (d.view) {switchView(d.view);return;}
   if (d.term) {showTranslation(button);return;}
-  if (d.action) {handleAction(d.action);return;}
+  if (d.action) {handleAction(d.action, button);return;}
   if (d.twitterNav) {twitterNav(d.twitterNav);return;}
   if (d.social) {toggleTweetAction(button);return;}
   if (d.search) {runSearch(d.search);return;}
@@ -812,7 +907,7 @@ $("#onboarding").addEventListener("cancel", event => {
   event.preventDefault();
   finishOnboarding(false);
 });
-$("#thread-scroller").addEventListener("scroll",setPopupPosition,{passive:true});
+threadScroller.addEventListener("scroll", handleThreadScroll, {passive: true});
 window.addEventListener("resize",setPopupPosition);
 smallScreen.addEventListener("change",applyDevice);
 window.addEventListener("storage",event=>{if(event.key===storageKey){book=readBook();updateBookDot();if(view==="book"){practice=null;renderBook();}renderTranslation();}});
