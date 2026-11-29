@@ -55,18 +55,24 @@ const dictionary = {
   }
 };
 const toneFilters = {all: "All", upbeat: "Upbeat", downbeat: "Downbeat", neutral: "Neutral"};
+const markerStyles = {
+  gold: "Gold marker",
+  pencil: "Pencil underline",
+  none: "Nothing"
+};
 const replies = [
-  {id:"alex", name:"Alex Park", handle:"alexafterhours", time:"14m", avatar:"alex", text:"the exam is tomorrow and i just opened the slides. I’m cooked 😭", counts:[8,14,246]},
-  {id:"jules", name:"Jules", handle:"julestudies", time:"12m", avatar:"jules", text:"phone is going in a drawer. time to lock in", counts:[3,7,128]},
-  {id:"sam", name:"Sam Rivera", handle:"samscribbles", time:"10m", avatar:"sam", text:"those practice questions saved me last semester, no cap", counts:[2,5,94]},
-  {id:"nia", name:"Nia Brooks", handle:"notesbynia", time:"8m", avatar:"nia", text:"whoever put the study guide in the group chat is goated 🫶", counts:[4,8,117]},
-  {id:"maya", name:"Maya Chen", handle:"mayacreates", time:"5m", avatar:"maya", text:"update: the professor moved the deadline. that extra day came in clutch", counts:[6,12,182]},
+  {id:"alex", name:"Alex Park", handle:"alexafterhours", time:"14m", avatar:"alex", text:"the exam is tomorrow and i just opened the slides. I’m cooked 😭", suggestion:"lol you’ll survive. lock in tonight", counts:[8,14,246]},
+  {id:"jules", name:"Jules", handle:"julestudies", time:"12m", avatar:"jules", text:"phone is going in a drawer. time to lock in", suggestion:"same, let’s check in after an hour", counts:[3,7,128]},
+  {id:"sam", name:"Sam Rivera", handle:"samscribbles", time:"10m", avatar:"sam", text:"those practice questions saved me last semester, no cap", suggestion:"okay, adding those to my study list", counts:[2,5,94]},
+  {id:"nia", name:"Nia Brooks", handle:"notesbynia", time:"8m", avatar:"nia", text:"whoever put the study guide in the group chat is goated 🫶", suggestion:"whoever made this guide is goated fr", counts:[4,8,117]},
+  {id:"maya", name:"Maya Chen", handle:"mayacreates", time:"5m", avatar:"maya", text:"update: the professor moved the deadline. that extra day came in clutch", suggestion:"seriously, that extra day saved me", counts:[6,12,182]},
   {id:"sam2", name:"Sam Rivera", handle:"samscribbles", time:"3m", avatar:"sam", text:"coffee after we all survive this?", counts:[1,0,26]},
-  {id:"jules2", name:"Jules", handle:"julestudies", time:"2m", avatar:"jules", text:"bet. same spot as last week ☕", counts:[0,1,18]}
+  {id:"jules2", name:"Jules", handle:"julestudies", time:"2m", avatar:"jules", text:"bet. same spot as last week ☕", suggestion:"perfect, see you there ☕", counts:[0,1,18]}
 ];
 const originalTweet = "finals week setup. 4 assignments, 2 exams, and one very questionable sleep schedule 🫠";
 const storageKey = "slangpop.language-book.v1";
 const onboardingKey = "slangpop.onboarding-complete.v1";
+const markerStyleKey = "footnote.marker-style.v1";
 function readStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -83,6 +89,9 @@ function readBook() {
 }
 let book = readBook();
 let enabled = readStorage("slangpop.detection.v1", true) !== false;
+const savedMarkerStyle = readStorage(markerStyleKey, "gold");
+let markerStyle = Object.hasOwn(markerStyles, savedMarkerStyle) ? savedMarkerStyle : "gold";
+let phrasePress = null;
 let view = "twitter";
 let threadMode = "thread";
 let deviceChoice = "desktop";
@@ -211,6 +220,7 @@ function renderThread(mode = "thread", query = "") {
 function clearDetection() {
   if (observer) observer.disconnect();
   clearTimeout(detectionTimer);
+  cancelPhrasePress();
   seen = new Set();
   activeTerm = "";
   selectedAnchor = null;
@@ -218,15 +228,19 @@ function clearDetection() {
   $$(".slang").forEach(node => node.classList.remove("selected-slang","detected"));
   renderTranslation();
 }
+function canDetect() {
+  return enabled && markerStyle !== "none" && view === "twitter" && !$("#onboarding").open;
+}
 function scheduleDetection() {
   clearTimeout(detectionTimer);
-  if (!enabled || view !== "twitter" || $("#onboarding").open) return;
+  if (!canDetect()) return;
   detectionTimer = setTimeout(observeWords, 550);
 }
 function observeWords() {
   if (observer) observer.disconnect();
-  if (!enabled || view !== "twitter" || $("#onboarding").open) return;
+  if (!canDetect()) return;
   observer = new IntersectionObserver(entries => {
+    if (!canDetect()) return;
     entries.forEach(entry => {
       if (entry.isIntersecting) entry.target.classList.add("detected");
     });
@@ -311,7 +325,8 @@ function translationContext(word) {
   const post = activePost();
   const context = replies.includes(post) ? word.context : post?.text;
   return (context ? `<p>${escapeHTML(context)}</p>` : "") +
-    `<p><strong>Example</strong> ${escapeHTML(word.example)}</p>`;
+    `<p><strong>Example</strong> ${escapeHTML(word.example)}</p>` +
+    (post?.suggestion ? `<p class="suggested-reply"><strong>Try:</strong> “${escapeHTML(post.suggestion)}”</p>` : "");
 }
 function islandPanel(word, saveLabel, saved) {
   const detailed = islandState === "detail";
@@ -395,14 +410,47 @@ function applyDevice() {
 }
 function applyPower() {
   const button = $("#power-button");
-  button.setAttribute("aria-pressed",String(enabled));
-  button.setAttribute("aria-label",enabled ? "Pause automatic detection" : "Resume automatic detection");
+  const manual = markerStyle === "none";
+  const detecting = enabled && !manual;
+  button.disabled = manual;
+  button.setAttribute("aria-pressed", String(detecting));
+  button.setAttribute("aria-label", manual ? "Automatic detection is paused in Nothing mode" :
+    detecting ? "Pause automatic detection" : "Resume automatic detection");
   button.title = button.getAttribute("aria-label");
   const setting = $('[data-action="toggle-detection"]');
   if (setting) {
-    setting.setAttribute("aria-pressed", String(enabled));
-    $(".setting-state", setting).textContent = enabled ? "On" : "Off";
+    setting.disabled = manual;
+    setting.setAttribute("aria-pressed", String(detecting));
+    $(".setting-state", setting).textContent = detecting ? "On" : "Off";
   }
+}
+function applyMarkerStyle(style) {
+  if (!Object.hasOwn(markerStyles, style)) return;
+  markerStyle = style;
+  document.documentElement.dataset.markerStyle = style;
+  applyPower();
+  clearDetection();
+  scheduleDetection();
+}
+function cancelPhrasePress(event) {
+  if (!phrasePress || (event?.pointerId != null && event.pointerId !== phrasePress.id)) return;
+  clearTimeout(phrasePress.timer);
+  phrasePress = null;
+}
+function startPhrasePress(event) {
+  if (markerStyle !== "none" || view !== "twitter" || !event.isPrimary || event.button !== 0) return;
+  const anchor = event.target.closest(".slang");
+  if (!anchor) return;
+  cancelPhrasePress();
+  phrasePress = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    timer: setTimeout(() => {
+      phrasePress = null;
+      if (anchor.isConnected && view === "twitter" && markerStyle === "none") showTranslation(anchor);
+    }, 450)
+  };
 }
 function toggleDetection() {
   enabled = !enabled;
@@ -412,6 +460,7 @@ function toggleDetection() {
   scheduleDetection();
 }
 function switchView(next, updateHash = true) {
+  cancelPhrasePress();
   const previous = view;
   view = next;
   const reading = next === "twitter";
@@ -478,13 +527,25 @@ function bookNavigation(active) {
   </nav>`;
 }
 function renderSettings() {
+  const detecting = enabled && markerStyle !== "none";
   $("#book-view").innerHTML = `
     <div class="notebook-shell notebook-settings">
       <header class="notebook-header"><h1>Settings</h1></header>
       <div class="settings-list">
-        <button class="settings-row" data-action="toggle-detection" aria-pressed="${enabled}">
-          <span>Automatic detection</span><span class="setting-state" aria-hidden="true">${enabled ? "On" : "Off"}</span>
+        <button class="settings-row" data-action="toggle-detection" aria-pressed="${detecting}" ${markerStyle === "none" ? "disabled" : ""}>
+          <span>Automatic detection</span><span class="setting-state" aria-hidden="true">${detecting ? "On" : "Off"}</span>
         </button>
+        <fieldset class="marker-settings">
+          <legend>How slang is marked</legend>
+          ${Object.entries(markerStyles).map(([style, label]) => `
+            <label class="marker-option">
+              <input type="radio" name="marker-style" value="${style}" ${style === markerStyle ? "checked" : ""}>
+              <span>
+                <span class="marker-option-label" data-preview="${style}">${label}</span>
+                ${style === "none" ? '<small>Press and hold a phrase to look it up.</small>' : ""}
+              </span>
+            </label>`).join("")}
+        </fieldset>
         <button class="settings-row" data-action="onboarding">
           <span>Replay onboarding</span>${icon("arrowRight")}
         </button>
@@ -586,7 +647,10 @@ function renderWordDetail() {
     <div class="notebook-shell notebook-detail">
       <header class="notebook-detail-nav">
         <button class="notebook-back" data-action="back-to-book">${icon("arrowLeft")} Language book</button>
-        ${iconButton("delete-word", "Remove from language book", "trash", "notebook-delete")}
+        <div class="notebook-detail-actions">
+          <button class="notebook-copy" data-action="copy-meaning">${icon("copy")} <span>Copy meaning</span></button>
+          ${iconButton("delete-word", "Remove from language book", "trash", "notebook-delete")}
+        </div>
       </header>
       <article class="notebook-index">
         ${toneStamp(word)}
@@ -604,12 +668,39 @@ function renderWordDetail() {
           <h2>Another example</h2>
           <p>${word.example}</p>
         </div>
+        ${original?.suggestion ? `<div class="notebook-context">
+          <h2>To say it back</h2>
+          <p>“${escapeHTML(original.suggestion)}”</p>
+        </div>` : ""}
         <button class="notebook-learned" data-learned="${detailWord}" aria-pressed="${Boolean(entry.learned)}">
           ${icon(entry.learned ? "checkCircle" : "check")}${entry.learned ? "Learned" : "Mark as learned"}
         </button>
       </article>
       ${bookNavigation("book")}
     </div>`;
+}
+async function copyMeaning() {
+  const id = detailWord;
+  const meaning = dictionary[id]?.en;
+  if (!meaning) return;
+  try {
+    await navigator.clipboard.writeText(meaning);
+    notify("Meaning copied");
+  } catch {
+    if (detailWord !== id || view !== "book") return;
+    let field = $(".meaning-copy-field");
+    if (!field) {
+      field = document.createElement("input");
+      field.className = "meaning-copy-field";
+      field.readOnly = true;
+      field.setAttribute("aria-label", "Meaning to copy");
+      $(".notebook-definition").after(field);
+    }
+    field.value = meaning;
+    field.focus();
+    field.select();
+    notify("Select and copy the meaning");
+  }
 }
 function backToBook() {
   const id = detailWord;
@@ -758,6 +849,7 @@ function replay() {
     const bottom = scroller.getBoundingClientRect().bottom;
     const rect = anchor.getBoundingClientRect();
     if (rect.bottom > bottom - 35) scroller.scrollTop += rect.bottom - bottom + 80;
+    if (markerStyle === "none") showTranslation(anchor);
   }
   scheduleDetection();
 }
@@ -829,6 +921,7 @@ function handleAction(name, button) {
     case "again": gradeCard(false); break;
     case "known": gradeCard(true); break;
     case "back-to-book": backToBook(); break;
+    case "copy-meaning": copyMeaning(); break;
     case "delete-word":
       if (book[detailWord]) {
         toggleSaved(detailWord);
@@ -861,7 +954,10 @@ document.addEventListener("click", async event => {
   if (button.matches('a[href="#twitter"]')) { event.preventDefault();switchView("twitter");renderThread("thread");return; }
   if (d.device) {deviceChoice = d.device;applyDevice();return;}
   if (d.view) {switchView(d.view);return;}
-  if (d.term) {showTranslation(button);return;}
+  if (d.term) {
+    if (markerStyle !== "none" || event.detail === 0) showTranslation(button);
+    return;
+  }
   if (d.action) {handleAction(d.action, button);return;}
   if (d.twitterNav) {twitterNav(d.twitterNav);return;}
   if (d.social) {toggleTweetAction(button);return;}
@@ -911,6 +1007,21 @@ document.addEventListener("input",event=>{
   if(event.target.id==="compose-text") $("#compose-form .reply-send").disabled=!event.target.value.trim();
   if(event.target.id==="book-search"){searchTerm=event.target.value;renderBookEntries();}
 });
+document.addEventListener("change", event => {
+  if (event.target.name !== "marker-style") return;
+  applyMarkerStyle(event.target.value);
+  writeStorage(markerStyleKey, markerStyle);
+});
+threadScroller.addEventListener("pointerdown", startPhrasePress);
+document.addEventListener("pointermove", event => {
+  if (phrasePress?.id === event.pointerId &&
+      Math.hypot(event.clientX - phrasePress.x, event.clientY - phrasePress.y) > 9) {
+    cancelPhrasePress(event);
+  }
+}, {passive: true});
+document.addEventListener("pointerup", cancelPhrasePress);
+document.addEventListener("pointercancel", cancelPhrasePress);
+threadScroller.addEventListener("scroll", () => cancelPhrasePress(), {passive: true});
 document.addEventListener("submit",event=>{
   if(!["reply-form","compose-form","search-form"].includes(event.target.id)) return;
   event.preventDefault();
@@ -933,6 +1044,7 @@ $("#onboarding").addEventListener("cancel", event => {
 });
 threadScroller.addEventListener("scroll", handleThreadScroll, {passive: true});
 window.addEventListener("resize",setPopupPosition);
+window.addEventListener("blur", () => cancelPhrasePress());
 smallScreen.addEventListener("change",applyDevice);
 window.addEventListener("storage",event=>{if(event.key===storageKey){book=readBook();updateBookDot();if(view==="book"){practice=null;renderBook();}renderTranslation();}});
 function readRoute() {
@@ -950,6 +1062,7 @@ function readRoute() {
 }
 window.addEventListener("hashchange",readRoute);
 renderIcons();
+document.documentElement.dataset.markerStyle = markerStyle;
 $$(".icon-button[aria-label], .power-button, .nav-item, .practice-button").forEach(node=>{if(!node.title)node.title=node.getAttribute("aria-label");});
 applyDevice();applyPower();updateBookDot();renderThread();readRoute();
 if (!readStorage(onboardingKey, false)) openOnboarding();

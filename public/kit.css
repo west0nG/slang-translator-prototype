@@ -156,6 +156,25 @@ svg {
 .slang .note-number { display: none; }
 .slang.detected .note-number { display: inline; }
 
+:root[data-marker-style="pencil"] .slang.detected {
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: #717780;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+}
+
+:root[data-marker-style="pencil"] .slang.selected-slang { text-decoration-thickness: 2px; }
+
+:root[data-marker-style="none"] .slang {
+  background: none;
+  cursor: inherit;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:root:is([data-marker-style="pencil"], [data-marker-style="none"]) .slang .note-number { display: none; }
+
 .clip-button {
   width: 44px;
   height: 44px;

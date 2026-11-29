@@ -215,6 +215,31 @@
 .notebook-back:hover { background: var(--paper-hover); }
 .notebook-back svg, .notebook-delete svg { width: 18px; height: 18px; }
 
+.notebook-detail-actions { display: flex; align-items: center; gap: 4px; }
+
+.notebook-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 9px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+
+.notebook-copy:hover { background: var(--paper-hover); }
+.notebook-copy svg { width: 17px; height: 17px; }
+
+.meaning-copy-field {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--paper-light);
+}
+
 .notebook-index {
   position: relative;
   margin: 0 24px 25px;
@@ -288,6 +313,36 @@
   text-align: center;
 }
 .settings-row[aria-pressed="true"] .setting-state { border-color: var(--gold-ink); background: var(--gold-wash); }
+
+.marker-settings {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.marker-settings legend {
+  width: 100%;
+  padding: 13px 12px 8px;
+  border-top: 1px solid var(--rule);
+  font: 500 22px/1.15 var(--serif);
+}
+
+.marker-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 45px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.marker-option:last-child { padding-bottom: 13px; }
+.marker-option:hover { background: var(--paper-hover); }
+.marker-option input { width: 17px; height: 17px; margin: 0; accent-color: var(--navy); flex: 0 0 auto; }
+.marker-option small { display: block; margin-top: 4px; color: var(--ink-muted); font-size: 13px; }
+.marker-option-label[data-preview="gold"] { background: linear-gradient(178deg, transparent 17%, var(--gold-wash) 18% 91%, transparent 92%); }
+.marker-option-label[data-preview="pencil"] { text-decoration: underline solid #717780; text-underline-offset: .18em; }
 
 .practice-area { width: min(100%, 620px); margin: 0 auto; }
 .practice-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; }
@@ -454,6 +509,9 @@
 @container (max-width: 330px) {
   .notebook-tab { font-size: 11px; gap: 2px; }
   .notebook-entry-heading { flex-wrap: wrap; }
+  .notebook-detail-nav, .notebook-detail-actions { gap: 2px; }
+  .notebook-back, .notebook-copy { gap: 4px; padding-inline: 4px; font-size: 13px; }
+  .notebook-delete { width: 34px; }
 }
 
 @media (max-width: 700px) {
