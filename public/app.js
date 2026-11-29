@@ -88,6 +88,7 @@ let threadMode = "thread";
 let deviceChoice = "desktop";
 let activeTerm = "";
 let selectedAnchor = null;
+let popupDetailed = false;
 let islandState = "summary";
 let islandScrollOrigin = 0;
 let autoOpenAfter = 0;
@@ -112,6 +113,7 @@ const islandMotion = new IslandMotion($("#island"), {
   collapse: side => setIslandState("peek", side),
   expand: () => setIslandState("detail")
 });
+const desktopNoteMotion = new DesktopNoteMotion($("#translator"), setPopupPosition);
 
 function renderIcons(root = document) {
   $$("[data-icon]", root).forEach(node => { node.innerHTML = icon(node.dataset.icon); });
@@ -229,8 +231,8 @@ function observeWords() {
       if (entry.isIntersecting) entry.target.classList.add("detected");
     });
     const mobile = isMobile();
-    if ($("#modal").open || (mobile && performance.now() < autoOpenAfter)) return;
-    if (mobile && activeTerm && islandState !== "peek") return;
+    if ($("#modal").open || performance.now() < autoOpenAfter) return;
+    if (activeTerm && (!mobile || islandState !== "peek")) return;
     const bounds = threadScroller.getBoundingClientRect();
     const inView = node => {
       const rect = node.getBoundingClientRect();
@@ -246,6 +248,7 @@ function showTranslation(anchor) {
   seen.add(anchor);
   activeTerm = anchor.dataset.term;
   selectedAnchor = anchor;
+  popupDetailed = false;
   islandState = "summary";
   islandScrollOrigin = threadScroller.scrollTop;
   $$(".slang.selected-slang").forEach(node => node.classList.remove("selected-slang"));
@@ -262,7 +265,8 @@ function setPopupPosition() {
   const bounds = $("#device").getBoundingClientRect();
   const anchor = selectedAnchor.getBoundingClientRect();
   const preferred = anchor.top - bounds.top - 85;
-  popup.style.top = Math.max(16, Math.min(preferred, bounds.height - popup.offsetHeight - 22)) + "px";
+  const sheetHeight = $(".translation-sheet", popup).offsetHeight;
+  popup.style.top = Math.max(16, Math.min(preferred, bounds.height - sheetHeight - 22)) + "px";
 }
 function renderTranslation(side = 0) {
   const popup = $("#translator");
@@ -272,7 +276,7 @@ function renderTranslation(side = 0) {
   if (!translating || !mobile) {
     islandMotion.render("idle", "", "", {immediate: !mobile || view !== "twitter"});
   }
-  if (!translating || mobile) popup.hidden = true;
+  if (!translating || mobile) desktopNoteMotion.hide(mobile || view !== "twitter");
   if (!translating) return;
   const saved = Object.hasOwn(book, activeTerm);
   const saveLabel = saved ? "Remove from language book" : "Save to language book";
@@ -283,31 +287,34 @@ function renderTranslation(side = 0) {
     islandMotion.render(islandState, activeTerm, html, {side});
     return;
   }
-  popup.innerHTML = `
-    <div class="translation-sheet" data-tone="${word.tone}">
-      <header class="translation-heading">
-        <span class="translation-brand">${mark} footnote</span>
-        ${iconButton("close-popup", "Close translation", "x")}
-      </header>
-      <div class="translation-main">
-        <div>
-          <h2 class="translation-phrase">${word.phrase}${footnoteNumber(word)}</h2>
-          <p class="translation-en">${word.en}</p>
-        </div>
-        ${clipButton("save", saveLabel, saved)}
-      </div>
-      <footer class="translation-footer">
-        ${toneStamp(word)}
-        ${iconButton("book", "Open language book", "book", "book-link")}
-      </footer>
-    </div>`;
-  popup.hidden = false;
-  setPopupPosition();
+  popup.dataset.tone = word.tone;
+  desktopNoteMotion.show(activeTerm, `
+    <header class="translation-heading">
+      <span class="translation-brand">${mark} footnote</span>
+      ${iconButton("close-popup", "Close translation", "x")}
+    </header>
+    <div class="translation-main">
+      <button class="translation-more" data-action="popup-more" aria-expanded="${popupDetailed}" aria-label="${popupDetailed ? "Hide context" : "Show context"}">
+        <span class="translation-phrase">${word.phrase}${footnoteNumber(word)}</span>
+        <span class="translation-en">${word.en}</span>
+        <span class="translation-more-cue">${icon("chevron")}</span>
+      </button>
+      ${clipButton("save", saveLabel, saved)}
+    </div>
+    ${popupDetailed ? `<div class="translation-context">${translationContext(word)}</div>` : ""}
+    <footer class="translation-footer">
+      ${toneStamp(word)}
+      ${iconButton("book", "Open language book", "book", "book-link")}
+    </footer>`, popupDetailed);
+}
+function translationContext(word) {
+  const post = activePost();
+  const context = replies.includes(post) ? word.context : post?.text;
+  return (context ? `<p>${escapeHTML(context)}</p>` : "") +
+    `<p><strong>Example</strong> ${escapeHTML(word.example)}</p>`;
 }
 function islandPanel(word, saveLabel, saved) {
   const detailed = islandState === "detail";
-  const post = activePost();
-  const context = replies.includes(post) ? word.context : post?.text;
   return `<div class="island-panel">
     <header class="island-heading">
       <span class="island-brand">${mark} footnote</span>
@@ -321,10 +328,7 @@ function islandPanel(word, saveLabel, saved) {
       </button>
       ${clipButton("save", saveLabel, saved)}
     </div>
-    ${detailed ? `<div class="island-details">
-      ${context ? `<p>${escapeHTML(context)}</p>` : ""}
-      <p><strong>Example</strong> ${escapeHTML(word.example)}</p>
-    </div>` : ""}
+    ${detailed ? `<div class="island-details">${translationContext(word)}</div>` : ""}
     <footer class="island-footer">
       ${toneStamp(word)}
       ${iconButton("book", "Open language book", "book", "book-link")}
@@ -339,12 +343,23 @@ function setIslandState(state, side = 0) {
   renderTranslation(side);
 }
 function handleThreadScroll() {
-  setPopupPosition();
-  if (!isMobile() || view !== "twitter") return;
+  if (view !== "twitter") return;
   const now = performance.now();
   if (now < autoOpenAfter) autoOpenAfter = now + 320;
-  if (activeTerm && islandState !== "peek" && Math.abs(threadScroller.scrollTop - islandScrollOrigin) >= 120) {
-    setIslandState("peek");
+  if (!activeTerm) return;
+  if (isMobile()) {
+    if (islandState !== "peek" && Math.abs(threadScroller.scrollTop - islandScrollOrigin) >= 120) {
+      setIslandState("peek");
+    }
+    return;
+  }
+  const anchor = selectedAnchor.getBoundingClientRect();
+  const viewport = threadScroller.getBoundingClientRect();
+  const headerBottom = $(".thread-heading", threadScroller).getBoundingClientRect().bottom;
+  if (anchor.bottom <= headerBottom || anchor.top >= viewport.bottom) {
+    closeTranslation(false);
+  } else {
+    setPopupPosition();
   }
 }
 function updateBookDot() { $(".book-dot").hidden = !Object.keys(book).length; }
@@ -746,17 +761,21 @@ function replay() {
   }
   scheduleDetection();
 }
-function closeTranslation() {
+function closeTranslation(restoreDesktopFocus = true) {
   if (isMobile()) {
     const restoreFocus = $("#island").contains(document.activeElement);
     setIslandState("peek");
     if (restoreFocus) $("#island .island-peek")?.focus({preventScroll: true});
     return;
   }
+  const anchor = selectedAnchor;
+  const popupHasFocus = $("#translator").contains(document.activeElement);
   activeTerm = "";
-  selectedAnchor?.classList.remove("selected-slang");
+  anchor?.classList.remove("selected-slang");
   selectedAnchor = null;
+  autoOpenAfter = performance.now() + 320;
   renderTranslation();
+  if (restoreDesktopFocus && popupHasFocus) anchor?.focus({preventScroll: true});
 }
 function handleAction(name, button) {
   switch(name) {
@@ -777,6 +796,11 @@ function handleAction(name, button) {
     case "island-more":
       setIslandState(islandState === "detail" ? "summary" : "detail");
       $("#island .island-more")?.focus({preventScroll: true});
+      break;
+    case "popup-more":
+      popupDetailed = !popupDetailed;
+      renderTranslation();
+      $("#translator .translation-more")?.focus({preventScroll: true});
       break;
     case "save": {
       const initialColor = getComputedStyle(button).color;

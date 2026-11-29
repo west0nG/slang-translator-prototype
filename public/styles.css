@@ -91,19 +91,26 @@
   top: 330px;
   width: 324px;
   z-index: 5;
+  overflow: clip;
+  border: 1px solid var(--rule-strong);
+  border-top: 3px solid var(--stamp-ink, var(--navy));
+  border-radius: 6px;
+  background: var(--paper-light) var(--grain);
   box-shadow: var(--paper-shadow);
   transform-origin: left center;
-  animation: popup-in .28s ease-out;
 }
 
 .translation-sheet {
   position: relative;
   padding: 12px 14px 11px;
-  border: 1px solid var(--rule-strong);
-  border-top: 3px solid var(--stamp-ink, var(--navy));
-  border-radius: 6px;
-  background: var(--paper-light) var(--grain);
   color: var(--navy);
+}
+
+.desktop-note-ghost {
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--paper-light) var(--grain);
+  pointer-events: none;
 }
 
 .translation-heading, .translation-main, .translation-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -118,9 +125,42 @@
 
 .translation-heading .icon-button svg, .translation-footer .icon-button svg { width: 16px; height: 16px; }
 
+.translation-more {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px 17px 3px 0;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.translation-more:hover .translation-more-cue { color: var(--navy); }
+
+.translation-more-cue { position: absolute; right: 0; bottom: 6px; color: var(--ink-muted); }
+
+.translation-more-cue svg { width: 15px; height: 15px; }
+
+.translation-more[aria-expanded="true"] .translation-more-cue { rotate: 180deg; }
+
 .translation-phrase { margin: 0 0 4px; font: 500 30px/1.03 var(--serif); letter-spacing: -.05em; }
 
 .translation-en { margin: 0; font-size: 16px; line-height: 1.4; }
+
+.translation-context {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.translation-context p { margin: 0 0 7px; }
+
+.translation-context strong { color: var(--navy); margin-inline-end: 3px; }
 
 .translation-footer { margin-top: 10px; min-height: 28px; }
 

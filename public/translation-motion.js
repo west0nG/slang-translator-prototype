@@ -201,3 +201,112 @@ class IslandMotion {
     }
   }
 }
+
+class DesktopNoteMotion {
+  constructor(panel, position) {
+    this.panel = panel;
+    this.sheet = panel.querySelector(".translation-sheet");
+    this.position = position;
+    this.key = "";
+    this.expanded = false;
+    this.html = "";
+    this.ghost = null;
+  }
+
+  show(key, html, expanded) {
+    const {panel, sheet} = this;
+    const wasOpen = !panel.hidden && !panel.inert;
+    const sameWord = this.key === key;
+    if (wasOpen && sameWord && this.expanded === expanded) {
+      if (this.html !== html) sheet.innerHTML = html;
+      this.html = html;
+      this.position();
+      return;
+    }
+
+    const before = panel.getBoundingClientRect();
+    const beforeHeight = panel.offsetHeight;
+    const ghost = wasOpen && !sameWord && !reduceMotion.matches ? sheet.cloneNode(true) : null;
+    this.resetAnimation();
+
+    panel.hidden = false;
+    panel.inert = false;
+    this.key = key;
+    this.expanded = expanded;
+    this.html = html;
+    sheet.innerHTML = html;
+    this.position();
+
+    if (reduceMotion.matches) {
+      panel.animate([{opacity: .55}, {opacity: 1}], {duration: 150});
+      return;
+    }
+
+    const sideRail = window.innerWidth > 1000;
+    if (!wasOpen) {
+      panel.animate([
+        {opacity: 0, scale: .965, translate: sideRail ? "-14px 0" : "0 14px"},
+        {opacity: 1, scale: 1, translate: "0 0"}
+      ], {duration: 340, easing: "cubic-bezier(.18, .85, .28, 1.1)"});
+      return;
+    }
+
+    const nextHeight = panel.offsetHeight;
+    const shift = sideRail ? before.top - panel.getBoundingClientRect().top : 0;
+    const duration = sameWord ? 280 : 340;
+    const animation = panel.animate([
+      {height: beforeHeight + "px", translate: "0 " + shift + "px"},
+      {height: nextHeight + "px", translate: "0 0"}
+    ], {duration, easing: "cubic-bezier(.18, .9, .27, 1)"});
+    if (ghost) {
+      ghost.classList.add("desktop-note-ghost");
+      ghost.inert = true;
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.querySelectorAll("[data-action]").forEach(button => button.removeAttribute("data-action"));
+      panel.append(ghost);
+      this.ghost = ghost;
+      ghost.animate([{opacity: 1}, {opacity: 0}], {duration: 105, fill: "both"});
+      sheet.animate([{opacity: 0, translate: "0 5px"}, {opacity: 1, translate: "0 0"}], {
+        delay: 60, duration: 190, fill: "backwards", easing: "ease-out"
+      });
+    } else if (expanded) {
+      sheet.querySelector(".translation-context")?.animate([
+        {opacity: 0, translate: "0 -4px"},
+        {opacity: 1, translate: "0 0"}
+      ], {delay: 55, duration: 200, fill: "backwards", easing: "ease-out"});
+    }
+    animation.onfinish = () => {
+      ghost?.remove();
+      if (this.ghost === ghost) this.ghost = null;
+    };
+  }
+
+  hide(immediate = false) {
+    const {panel} = this;
+    if (panel.hidden || (panel.inert && !immediate)) return;
+    const before = getComputedStyle(panel);
+    const start = {opacity: before.opacity, translate: before.translate, scale: before.scale};
+    panel.inert = true;
+    this.resetAnimation();
+    if (immediate) {
+      panel.hidden = true;
+      return;
+    }
+    const frames = reduceMotion.matches
+      ? [{opacity: start.opacity}, {opacity: 0}]
+      : [start, {opacity: 0, scale: .975, translate: window.innerWidth > 1000 ? "-9px 0" : "0 10px"}];
+    const animation = panel.animate(frames, {
+      duration: reduceMotion.matches ? 150 : 200, easing: "ease-out", fill: "forwards"
+    });
+    animation.onfinish = () => {
+      panel.hidden = true;
+      animation.cancel();
+    };
+  }
+
+  resetAnimation() {
+    this.panel.getAnimations({subtree: true}).forEach(animation => animation.cancel());
+    this.ghost?.remove();
+    this.ghost = null;
+  }
+}
